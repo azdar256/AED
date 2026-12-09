@@ -1,0 +1,2994 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kvízovač – Tvorba a spouštění A/B/C/D kvízů</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderAllVisibleMath()"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" onload="renderMarkdownNotes()"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --foreground: #0f172a;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --muted-foreground: #64748b;
+      --placeholder: #94a3b8;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #f1f5f9;
+      --secondary-foreground: #0f172a;
+      --success: #10b981;
+      --error: #f43f5e;
+    }
+    .fade-in {
+      animation: fadeIn 0.2s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+      outline: 2px solid #2563eb;
+      outline-offset: 2px;
+    }
+    .card-elevated {
+      box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.08);
+    }
+    .dropzone-active {
+      border-color: #2563eb !important;
+      background-color: rgba(37, 99, 235, 0.08) !important;
+    }
+    .md-prose {
+      font-size: 0.875rem;
+      line-height: 1.65;
+      color: var(--foreground);
+      word-break: break-word;
+    }
+    .md-prose h1 { font-size: 1.35rem; font-weight: 700; margin: 1rem 0 0.5rem; padding-bottom: 0.25rem; border-bottom: 1px solid var(--border); }
+    .md-prose h2 { font-size: 1.15rem; font-weight: 700; margin: 1rem 0 0.45rem; }
+    .md-prose h3 { font-size: 1rem; font-weight: 600; margin: 0.85rem 0 0.35rem; }
+    .md-prose h4 { font-size: 0.9rem; font-weight: 600; margin: 0.75rem 0 0.3rem; }
+    .md-prose > :first-child { margin-top: 0; }
+    .md-prose p { margin: 0.5rem 0; }
+    .md-prose ul, .md-prose ol { margin: 0.5rem 0; padding-left: 1.4rem; }
+    .md-prose ul { list-style-type: disc; }
+    .md-prose ol { list-style-type: decimal; }
+    .md-prose li { margin: 0.2rem 0; }
+    .md-prose blockquote { border-left: 3px solid var(--primary); padding: 0.25rem 0.75rem; margin: 0.65rem 0; color: var(--muted-foreground); background: var(--background); border-radius: 0 0.375rem 0.375rem 0; }
+    .md-prose code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82em; background: var(--secondary); padding: 0.12rem 0.35rem; border-radius: 0.25rem; }
+    .md-prose pre { background: var(--background); border: 1px solid var(--border); padding: 0.75rem; border-radius: 0.5rem; overflow-x: auto; margin: 0.65rem 0; }
+    .md-prose pre code { background: transparent; padding: 0; font-size: 0.8rem; }
+    .md-prose table { width: 100%; border-collapse: collapse; margin: 0.75rem 0; font-size: 0.8rem; }
+    .md-prose th, .md-prose td { border: 1px solid var(--border); padding: 0.4rem 0.6rem; text-align: left; }
+    .md-prose th { background: var(--background); font-weight: 600; }
+    .md-prose hr { border: 0; border-top: 1px solid var(--border); margin: 1rem 0; }
+    .md-prose a { color: var(--primary); text-decoration: underline; }
+    .md-prose img { max-width: 100%; border-radius: 0.5rem; margin: 0.5rem 0; }
+    .md-callout {
+      margin: 0.75rem 0;
+      border-radius: 0.625rem;
+      border: 1px solid var(--callout-border, rgba(37, 99, 235, 0.3));
+      border-left: 4px solid var(--callout-accent, #2563eb);
+      background: var(--callout-bg, rgba(37, 99, 235, 0.07));
+      overflow: hidden;
+    }
+    .md-callout-title {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.5rem 0.75rem;
+      font-weight: 600;
+      font-size: 0.84rem;
+      color: var(--callout-accent, #2563eb);
+      background: var(--callout-title-bg, rgba(37, 99, 235, 0.06));
+    }
+    details.md-callout > summary.md-callout-title {
+      cursor: pointer;
+      list-style: none;
+      user-select: none;
+    }
+    details.md-callout > summary.md-callout-title::-webkit-details-marker {
+      display: none;
+    }
+    details.md-callout > summary.md-callout-title::after {
+      content: "▸";
+      margin-left: auto;
+      font-size: 0.75rem;
+      transition: transform 0.15s ease;
+    }
+    details.md-callout[open] > summary.md-callout-title::after {
+      transform: rotate(90deg);
+    }
+    .md-callout-body {
+      padding: 0.45rem 0.75rem 0.6rem;
+      color: var(--foreground);
+    }
+    .md-callout-body > :first-child { margin-top: 0; }
+    .md-callout-body > :last-child { margin-bottom: 0; }
+    @media (min-width: 1024px) {
+      .workspace-split {
+        display: flex;
+        align-items: flex-start;
+        gap: 0;
+      }
+      .workspace-split > #main-column {
+        flex: 1 1 0%;
+        min-width: 320px;
+      }
+      .workspace-split > #notes-resizer {
+        display: flex;
+        width: 14px;
+        flex: 0 0 14px;
+        align-self: stretch;
+        cursor: col-resize;
+        align-items: center;
+        justify-content: center;
+        user-select: none;
+      }
+      .workspace-split > #notes-resizer::after {
+        content: "";
+        width: 4px;
+        height: 44px;
+        border-radius: 9999px;
+        background: var(--border);
+        transition: background-color 0.15s, height 0.15s;
+      }
+      .workspace-split > #notes-resizer:hover::after,
+      .workspace-split > #notes-resizer.resizing::after {
+        background: var(--primary);
+        height: 64px;
+      }
+      .workspace-split > #notes-panel {
+        flex: 0 0 var(--notes-width, 45%);
+        width: var(--notes-width, 45%);
+        min-width: 280px;
+        max-width: 75%;
+      }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen">
+  <div id="app-shell" class="max-w-4xl mx-auto px-4 py-6 sm:px-6 space-y-6 transition-all duration-200">
+    <!-- Hlavička a navigace -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-[var(--border)]">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-teal-500 text-white flex items-center justify-center font-bold text-base shadow-sm shrink-0">
+          Q
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-[var(--foreground)]">AED (Azdarův Epický Dotazovač)</h1>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+            Subscription-less AI quiz aplikace
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <nav class="flex items-center gap-1 p-1 rounded-xl bg-[var(--card)] border border-[var(--border)]" aria-label="Hlavní navigace">
+          <button
+            id="tab-editor"
+            type="button"
+            onclick="switchView('editor')"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer"
+          >
+            Editor otázek <span id="nav-count" class="ml-1 px-1.5 py-0.5 rounded-full text-xs bg-white/20">0</span>
+          </button>
+          <button
+            id="tab-quiz"
+            type="button"
+            onclick="switchView('quiz')"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer"
+          >
+            Spustit kvíz
+          </button>
+        </nav>
+
+        <button
+          id="btn-toggle-notes"
+          type="button"
+          onclick="toggleNotesPanel()"
+          class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition-all cursor-pointer"
+          title="Otevřít čtečku poznámek (.md, .docx, .pdf) vedle kvízu"
+        >
+          Poznámky
+        </button>
+      </div>
+    </header>
+
+    <div id="workspace-grid" class="space-y-6">
+      <div id="main-column" class="min-w-0">
+    <!-- HLAVNÍ OBSAH: EDITOR OTÁZEK -->
+    <main id="view-editor" class="space-y-6 fade-in">
+      <!-- Přepínač sad otázek -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 card-elevated">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 flex-1 min-w-[220px]">
+            <label for="set-selector" class="text-xs font-semibold text-[var(--muted-foreground)] shrink-0">
+              Aktivní sada:
+            </label>
+            <select
+              id="set-selector"
+              onchange="switchSet(this.value)"
+              class="flex-1 max-w-xs rounded-lg bg-[var(--background)] border border-[var(--border)] px-3 py-1.5 text-sm font-medium text-[var(--foreground)] cursor-pointer"
+            ></select>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onclick="createNewSet()"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors cursor-pointer shadow-sm"
+            >
+              + Nová sada
+            </button>
+            <button
+              type="button"
+              onclick="renameActiveSet()"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+            >
+              Přejmenovat
+            </button>
+            <button
+              id="btn-delete-set"
+              type="button"
+              onclick="deleteActiveSet()"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
+            >
+              Smazat sadu
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Hlavní způsob přidání otázek: Import ze souboru -->
+      <section id="import-panel" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4 card-elevated">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold text-[var(--foreground)]">Import otázek ze souboru</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              Podporuje formáty <strong class="text-[var(--foreground)]">.txt</strong>, <strong class="text-[var(--foreground)]">.md</strong>, <strong class="text-[var(--foreground)]">.csv</strong>, <strong class="text-[var(--foreground)]">.tsv</strong> i <strong class="text-[var(--foreground)]">.json</strong>.
+            </p>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-[var(--foreground)] cursor-pointer select-none">
+            <input id="import-as-new-set" type="checkbox" checked class="accent-[var(--primary)]" />
+            <span>Importovat jako novou sadu (podle názvu souboru)</span>
+          </label>
+        </div>
+
+        <div
+          id="import-dropzone"
+          ondragover="handleDragOver(event)"
+          ondragleave="handleDragLeave(event)"
+          ondrop="handleFileDrop(event)"
+          class="border-2 border-dashed border-[var(--border)] rounded-xl p-6 text-center space-y-2.5 bg-[var(--background)] transition-colors"
+        >
+          <p class="text-sm font-medium text-[var(--foreground)]">Přetáhněte soubor sem nebo ho vyberte z disku</p>
+          <p class="text-xs text-[var(--muted-foreground)]">Všechny otázky ze souboru se automaticky načtou do sady</p>
+          <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <label class="px-4 py-2 rounded-lg text-xs font-semibold bg-teal-600 text-white hover:bg-teal-700 transition-colors cursor-pointer shadow-sm">
+              Vybrat soubor
+              <input id="import-file-input" type="file" accept=".txt,.md,.csv,.tsv,.json,text/plain,text/csv,application/json" onchange="importQuestions(event)" class="hidden" />
+            </label>
+            <button
+              type="button"
+              onclick="downloadSampleTxt()"
+              class="px-3 py-2 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+            >
+              Stáhnout vzor (.txt)
+            </button>
+          </div>
+        </div>
+
+        <p id="import-status" class="hidden text-xs"></p>
+
+        <details class="text-xs text-[var(--muted-foreground)]">
+          <summary class="cursor-pointer font-medium text-[var(--foreground)] hover:underline">Ukázka podporovaných formátů souboru</summary>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2.5">
+            <pre class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] overflow-x-auto text-xs leading-relaxed">Jaké je hlavní město ČR?
+A) Brno
+B) Praha *
+C) Ostrava
+D) Plzeň
+Vysvětlení: Praha je hlavní město od 1918.</pre>
+            <pre class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] overflow-x-auto text-xs leading-relaxed">CSV (oddělovač ; nebo ,):
+Otázka;A;B;C;D;Správná;Vysvětlení
+Kolik je 2+2?;3;4;5;6;B;Základní sčítání</pre>
+          </div>
+        </details>
+      </section>
+
+      <!-- Alternativa: Ruční přidání / úprava otázky a AI generování -->
+      <details id="manual-editor-details" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5">
+        <summary class="cursor-pointer list-none flex items-center justify-between gap-2 select-none">
+          <div>
+            <h2 id="form-title" class="text-sm font-semibold text-[var(--foreground)]">Ruční přidání / generování otázky (alternativa)</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Kliknutím rozbalíte formulář pro ruční zadání nebo AI generování odpovědí</p>
+          </div>
+          <span class="text-xs font-medium text-blue-600 shrink-0">Rozbalit / Sbalit</span>
+        </summary>
+
+        <div class="pt-4 mt-4 border-t border-[var(--border)] space-y-4">
+          <div class="flex items-center justify-end gap-2">
+            <button
+              id="btn-cancel-edit"
+              type="button"
+              onclick="cancelEdit()"
+              class="hidden text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] underline cursor-pointer"
+            >
+              Zrušit úpravu
+            </button>
+          </div>
+
+          <form id="question-form" onsubmit="handleFormSubmit(event)" class="space-y-4">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <label for="input-question" class="text-xs font-medium text-[var(--muted-foreground)]">
+                Text otázky
+              </label>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  onclick="toggleAiSettings()"
+                  class="px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
+                >
+                  Nastavení AI (<span id="ai-mode-badge">Lokální</span>)
+                </button>
+                <button
+                  id="btn-generate-answers"
+                  type="button"
+                  onclick="generateAnswersForQuestion()"
+                  class="px-3 py-1 rounded-md text-xs font-semibold bg-sky-600 text-white hover:bg-sky-700 transition-colors cursor-pointer shadow-sm"
+                >
+                  Vygenerovat 4 odpovědi
+                </button>
+              </div>
+            </div>
+            <textarea
+              id="input-question"
+              rows="2"
+              required
+              placeholder="Např. Jaké je hlavní město České republiky? nebo Kolik je 15 * 6?"
+              class="w-full rounded-lg bg-[var(--background)] border border-[var(--border)] px-3 py-2 text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)] resize-y"
+            ></textarea>
+            <p id="ai-status" class="hidden text-xs mt-1.5"></p>
+          </div>
+
+          <!-- Nastavení AI generátoru -->
+          <div id="ai-settings-panel" class="hidden p-4 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-[var(--foreground)]">Nastavení automatického generování odpovědí</span>
+              <button type="button" onclick="toggleAiSettings()" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">Zavřít</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="ai-provider" class="block text-xs text-[var(--muted-foreground)] mb-1">Režim / Poskytovatel</label>
+                <select
+                  id="ai-provider"
+                  onchange="onAiProviderChange()"
+                  class="w-full rounded-lg bg-[var(--card)] border border-[var(--border)] px-2.5 py-1.5 text-xs text-[var(--foreground)]"
+                >
+                  <option value="local">Lokální (matematika + vestavěné znalosti, bez API)</option>
+                  <option value="gemini">Google Gemini API (vlastní klíč)</option>
+                  <option value="openai">OpenAI API (vlastní klíč)</option>
+                  <option value="custom">Vlastní / Ollama (OpenAI-kompatibilní)</option>
+                </select>
+              </div>
+
+              <div id="ai-key-wrap" class="hidden">
+                <label for="ai-api-key" class="block text-xs text-[var(--muted-foreground)] mb-1">API klíč</label>
+                <input
+                  id="ai-api-key"
+                  type="password"
+                  onchange="saveAiConfig()"
+                  placeholder="Vložte svůj API klíč..."
+                  class="w-full rounded-lg bg-[var(--card)] border border-[var(--border)] px-2.5 py-1.5 text-xs text-[var(--foreground)] placeholder:text-[var(--placeholder)]"
+                />
+              </div>
+            </div>
+
+            <div id="ai-gemini-wrap" class="hidden">
+              <label for="ai-gemini-model" class="block text-xs text-[var(--muted-foreground)] mb-1">Model Gemini</label>
+              <select
+                id="ai-gemini-model"
+                onchange="saveAiConfig()"
+                class="w-full sm:w-1/2 rounded-lg bg-[var(--card)] border border-[var(--border)] px-2.5 py-1.5 text-xs text-[var(--foreground)]"
+              >
+                <option value="gemini-3.8-flash">gemini-3.8-flash (doporučený)</option>
+                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (nejrychlejší)</option>
+                <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
+              </select>
+            </div>
+
+            <div id="ai-custom-wrap" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="ai-custom-url" class="block text-xs text-[var(--muted-foreground)] mb-1">URL endpointu</label>
+                <input
+                  id="ai-custom-url"
+                  type="text"
+                  onchange="saveAiConfig()"
+                  placeholder="http://localhost:11434/v1/chat/completions"
+                  class="w-full rounded-lg bg-[var(--card)] border border-[var(--border)] px-2.5 py-1.5 text-xs text-[var(--foreground)]"
+                />
+              </div>
+              <div>
+                <label for="ai-custom-model" class="block text-xs text-[var(--muted-foreground)] mb-1">Název modelu</label>
+                <input
+                  id="ai-custom-model"
+                  type="text"
+                  onchange="saveAiConfig()"
+                  placeholder="llama3.2"
+                  class="w-full rounded-lg bg-[var(--card)] border border-[var(--border)] px-2.5 py-1.5 text-xs text-[var(--foreground)]"
+                />
+              </div>
+            </div>
+
+            <p class="text-xs text-[var(--muted-foreground)]">
+              API klíč se ukládá pouze lokálně ve vašem prohlížeči. Lokální režim funguje i bez internetu pro matematiku a základní znalostní otázky.
+            </p>
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-[var(--muted-foreground)]">Možnosti odpovědí (vyberte jednu správnou)</span>
+              <span class="text-xs text-[var(--muted-foreground)]">Správná: <strong id="selected-correct-label" class="text-[var(--success)]">A</strong></span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- Možnost A -->
+              <div class="flex items-center gap-2 p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] option-row" data-letter="A">
+                <label class="flex items-center gap-1.5 cursor-pointer shrink-0 select-none" title="Označit A jako správnou odpověď">
+                  <input type="radio" name="correctOption" value="0" checked onchange="updateCorrectUI()" class="sr-only" />
+                  <span class="letter-badge w-7 h-7 rounded-md flex items-center justify-center text-xs font-semibold border transition-colors">A</span>
+                </label>
+                <input
+                  id="opt-0"
+                  type="text"
+                  required
+                  placeholder="Odpověď A"
+                  class="w-full bg-transparent text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none"
+                />
+              </div>
+
+              <!-- Možnost B -->
+              <div class="flex items-center gap-2 p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] option-row" data-letter="B">
+                <label class="flex items-center gap-1.5 cursor-pointer shrink-0 select-none" title="Označit B jako správnou odpověď">
+                  <input type="radio" name="correctOption" value="1" onchange="updateCorrectUI()" class="sr-only" />
+                  <span class="letter-badge w-7 h-7 rounded-md flex items-center justify-center text-xs font-semibold border transition-colors">B</span>
+                </label>
+                <input
+                  id="opt-1"
+                  type="text"
+                  required
+                  placeholder="Odpověď B"
+                  class="w-full bg-transparent text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none"
+                />
+              </div>
+
+              <!-- Možnost C -->
+              <div class="flex items-center gap-2 p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] option-row" data-letter="C">
+                <label class="flex items-center gap-1.5 cursor-pointer shrink-0 select-none" title="Označit C jako správnou odpověď">
+                  <input type="radio" name="correctOption" value="2" onchange="updateCorrectUI()" class="sr-only" />
+                  <span class="letter-badge w-7 h-7 rounded-md flex items-center justify-center text-xs font-semibold border transition-colors">C</span>
+                </label>
+                <input
+                  id="opt-2"
+                  type="text"
+                  required
+                  placeholder="Odpověď C"
+                  class="w-full bg-transparent text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none"
+                />
+              </div>
+
+              <!-- Možnost D -->
+              <div class="flex items-center gap-2 p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] option-row" data-letter="D">
+                <label class="flex items-center gap-1.5 cursor-pointer shrink-0 select-none" title="Označit D jako správnou odpověď">
+                  <input type="radio" name="correctOption" value="3" onchange="updateCorrectUI()" class="sr-only" />
+                  <span class="letter-badge w-7 h-7 rounded-md flex items-center justify-center text-xs font-semibold border transition-colors">D</span>
+                </label>
+                <input
+                  id="opt-3"
+                  type="text"
+                  required
+                  placeholder="Odpověď D"
+                  class="w-full bg-transparent text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label for="input-explanation" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1.5">
+              Vysvětlení odpovědi <span class="font-normal">(nepovinné – zobrazí se po zodpovězení)</span>
+            </label>
+            <input
+              id="input-explanation"
+              type="text"
+              placeholder="Krátké zdůvodnění správné odpovědi..."
+              class="w-full rounded-lg bg-[var(--background)] border border-[var(--border)] px-3 py-2 text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)]"
+            />
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <p id="form-feedback" class="text-xs text-[var(--success)] hidden"></p>
+            <div class="flex items-center gap-2 ml-auto">
+              <button
+                type="submit"
+                id="btn-submit"
+                class="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors cursor-pointer shadow-sm"
+              >
+                Přidat otázku
+              </button>
+            </div>
+          </div>
+        </form>
+        </div>
+      </details>
+
+      <!-- Seznam otázek a správa dat -->
+      <section class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-base font-semibold text-[var(--foreground)]">
+            Otázky v sadě (<span id="list-count">0</span>)
+          </h2>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onclick="loadSampleQuestions()"
+              class="px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 transition-colors cursor-pointer"
+            >
+              Načíst ukázku
+            </button>
+            <button
+              type="button"
+              onclick="exportQuestions()"
+              class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+            >
+              Export JSON
+            </button>
+            <button
+              id="btn-clear-all"
+              type="button"
+              onclick="clearAllQuestions()"
+              class="px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
+            >
+              Smazat otázky v sadě
+            </button>
+          </div>
+        </div>
+
+        <div id="questions-list" class="space-y-3"></div>
+      </section>
+    </main>
+
+    <!-- HLAVNÍ OBSAH: KVÍZ -->
+    <main id="view-quiz" class="hidden space-y-6 fade-in">
+      <!-- Prázdný stav -->
+      <section id="quiz-empty" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-8 text-center space-y-4">
+        <p class="text-sm text-[var(--muted-foreground)]">
+          Zatím nemáte zadané žádné otázky. Přidejte alespoň jednu otázku v editoru nebo si načtěte ukázkovou sadu.
+        </p>
+        <div class="flex items-center justify-center gap-3">
+          <button
+            type="button"
+            onclick="switchView('editor')"
+            class="px-4 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+          >
+            Přejít do editoru
+          </button>
+          <button
+            type="button"
+            onclick="loadSampleQuestions(); renderQuizSetup();"
+            class="px-4 py-2 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] cursor-pointer"
+          >
+            Načíst ukázkové otázky
+          </button>
+        </div>
+      </section>
+
+      <!-- Nastavení před spuštěním kvízu -->
+      <section id="quiz-setup" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-semibold text-[var(--foreground)]">Nastavení kvízu</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">
+              Připraveno celkem <strong id="setup-count" class="text-[var(--foreground)]">0</strong> otázek v aktivní sadě.
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="quiz-set-selector" class="text-xs font-medium text-[var(--muted-foreground)]">Sada:</label>
+            <select
+              id="quiz-set-selector"
+              onchange="switchSet(this.value); renderQuizSetup();"
+              class="rounded-lg bg-[var(--background)] border border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] cursor-pointer"
+            ></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="flex items-start gap-3 p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] cursor-pointer">
+            <input id="opt-shuffle-questions" type="checkbox" checked class="mt-0.5 accent-[var(--primary)]" />
+            <div>
+              <span class="block text-sm font-medium text-[var(--foreground)]">Zamíchat pořadí otázek</span>
+              <span class="block text-xs text-[var(--muted-foreground)]">Otázky se zobrazí v náhodném pořadí.</span>
+            </div>
+          </label>
+
+          <label class="flex items-start gap-3 p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] cursor-pointer">
+            <input id="opt-shuffle-answers" type="checkbox" checked class="mt-0.5 accent-[var(--primary)]" />
+            <div>
+              <span class="block text-sm font-medium text-[var(--foreground)]">Zamíchat možnosti A–D</span>
+              <span class="block text-xs text-[var(--muted-foreground)]">Správná odpověď nezůstane na stejném písmenu.</span>
+            </div>
+          </label>
+
+          <label class="flex items-start gap-3 p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] cursor-pointer sm:col-span-2">
+            <input id="opt-instant-feedback" type="checkbox" checked class="mt-0.5 accent-[var(--primary)]" />
+            <div>
+              <span class="block text-sm font-medium text-[var(--foreground)]">Okamžitá zpětná vazba</span>
+              <span class="block text-xs text-[var(--muted-foreground)]">Po kliknutí na odpověď ihned uvidíte, zda byla správná. Pokud vypnete, vyhodnocení proběhne až na konci kvízu.</span>
+            </div>
+          </label>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button
+            type="button"
+            onclick="startQuiz()"
+            class="px-5 py-2.5 rounded-lg text-sm font-semibold bg-gradient-to-r from-blue-600 to-teal-500 text-white hover:opacity-95 transition-opacity cursor-pointer shadow-sm"
+          >
+            Spustit kvíz
+          </button>
+        </div>
+      </section>
+
+      <!-- Probíhající kvíz -->
+      <section id="quiz-active" class="hidden space-y-4">
+        <div class="flex items-center justify-between gap-4 text-xs text-[var(--muted-foreground)]">
+          <span id="quiz-progress-text" class="font-medium text-[var(--foreground)]">Otázka 1 z 5</span>
+          <span id="quiz-score-live" class="font-mono tabular-nums px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold">Skóre: 0</span>
+        </div>
+
+        <div class="w-full h-2.5 rounded-full bg-[var(--card)] border border-[var(--border)] overflow-hidden">
+          <div id="quiz-progress-bar" class="h-full bg-gradient-to-r from-blue-600 to-emerald-500 transition-all duration-300" style="width: 0%"></div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 space-y-5 card-elevated">
+          <h2 id="quiz-question-text" class="text-base sm:text-lg font-semibold text-[var(--foreground)] leading-snug"></h2>
+
+          <div id="quiz-options" class="space-y-2.5"></div>
+
+          <div id="quiz-explanation-box" class="hidden p-3.5 rounded-lg bg-sky-500/10 border border-sky-500/30 text-xs text-[var(--foreground)]">
+            <strong class="text-sky-600 dark:text-sky-400">Vysvětlení: </strong>
+            <span id="quiz-explanation-text"></span>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 pt-2 border-t border-[var(--border)]">
+            <button
+              type="button"
+              onclick="renderQuizSetup()"
+              class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
+            >
+              Ukončit kvíz
+            </button>
+            <button
+              id="btn-next-question"
+              type="button"
+              onclick="nextQuestion()"
+              disabled
+              class="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors shadow-sm"
+            >
+              Další otázka
+            </button>
+          </div>
+        </div>
+
+        <p class="text-xs text-[var(--muted-foreground)] text-center">
+          Tip: Odpověď můžete vybrat i klávesami <kbd class="px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">A</kbd>–<kbd class="px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">D</kbd> nebo <kbd class="px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">1</kbd>–<kbd class="px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">4</kbd>, dále <kbd class="px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">Enter</kbd>.
+        </p>
+      </section>
+
+      <!-- Výsledky kvízu -->
+      <section id="quiz-results" class="hidden space-y-5 fade-in">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 text-center space-y-3 card-elevated">
+          <p class="text-xs uppercase tracking-wider font-semibold text-[var(--muted-foreground)]">Výsledek kvízu</p>
+          <div id="result-score-big" class="text-3xl font-bold text-blue-600 dark:text-blue-400 tabular-nums">0 / 0</div>
+          <p id="result-message" class="text-sm text-[var(--muted-foreground)]"></p>
+
+          <div class="flex flex-wrap items-center justify-center gap-2.5 pt-3">
+            <button
+              type="button"
+              onclick="startQuiz()"
+              class="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer shadow-sm"
+            >
+              Spustit znovu
+            </button>
+            <button
+              id="btn-retry-wrong"
+              type="button"
+              onclick="startQuiz(true)"
+              class="hidden px-4 py-2 rounded-lg text-xs font-semibold bg-amber-500 text-white hover:bg-amber-600 cursor-pointer shadow-sm"
+            >
+              Procvičit jen chybné
+            </button>
+            <button
+              type="button"
+              onclick="switchView('editor')"
+              class="px-4 py-2 rounded-lg text-xs font-medium bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer"
+            >
+              Zpět do editoru
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <h3 class="text-sm font-semibold text-[var(--foreground)]">Přehled odpovědí</h3>
+          <div id="results-review-list" class="space-y-3"></div>
+        </div>
+      </section>
+    </main>
+      </div>
+
+      <!-- Úchyt pro změnu šířky poznámek (desktop) -->
+      <div
+        id="notes-resizer"
+        class="hidden"
+        title="Tažením změníte šířku panelu s poznámkami"
+        onmousedown="startNotesResize(event)"
+      ></div>
+
+      <!-- Čtečka poznámek (.md, .docx, .pdf) vpravo -->
+      <aside
+        id="notes-panel"
+        ondragover="handleNotesDragOver(event)"
+        ondragleave="handleNotesDragLeave(event)"
+        ondrop="handleNotesDrop(event)"
+        class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl card-elevated flex flex-col lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] overflow-hidden fade-in"
+      >
+        <div class="px-4 py-3 border-b border-[var(--border)] bg-[var(--background)]/60 shrink-0 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h2 id="notes-filename" class="text-sm font-semibold text-[var(--foreground)] truncate">Poznámky</h2>
+              <p class="text-[11px] text-[var(--muted-foreground)]">.md (LaTeX), .docx, .pdf • Tažením okraje změníte šířku</p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onclick="adjustNotesWidth(-8)"
+                class="hidden lg:inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs font-bold bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer"
+                title="Zmenšit okno poznámek"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                onclick="adjustNotesWidth(8)"
+                class="hidden lg:inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs font-bold bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer"
+                title="Zvětšit okno poznámek"
+              >
+                +
+              </button>
+              <label class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors cursor-pointer shadow-sm" title="Vybrat soubory (.md, .docx, .pdf)">
+                + Soubory
+                <input id="notes-file-input" type="file" multiple accept=".md,.markdown,.txt,.docx,.pdf,text/markdown,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onchange="handleNotesFileSelect(event)" class="hidden" />
+              </label>
+              <label class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-teal-600 text-white hover:bg-teal-700 transition-colors cursor-pointer shadow-sm" title="Nahrát celou složku z disku včetně podsložek">
+                + Složku
+                <input id="notes-dir-input" type="file" webkitdirectory directory multiple onchange="handleNotesDirSelect(event)" class="hidden" />
+              </label>
+              <button
+                type="button"
+                onclick="toggleNotesPanel(false)"
+                class="px-2 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer"
+                title="Zavřít poznámky"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <!-- Složky poznámek -->
+          <div class="flex items-center gap-1.5">
+            <select
+              id="notes-folder-filter"
+              onchange="switchNotesFolder(this.value)"
+              class="flex-1 min-w-0 rounded-lg bg-[var(--card)] border border-[var(--border)] px-2.5 py-1.5 text-xs font-medium text-[var(--foreground)] cursor-pointer"
+              aria-label="Filtr složky poznámek"
+            ></select>
+            <button
+              type="button"
+              onclick="createNotesFolder()"
+              class="px-2 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer shrink-0"
+              title="Vytvořit novou složku / podsložku"
+            >
+              + Nová
+            </button>
+            <button
+              id="btn-rename-folder"
+              type="button"
+              onclick="renameActiveNotesFolder()"
+              class="hidden px-2 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer shrink-0"
+              title="Přejmenovat vybranou složku"
+            >
+              Přejmenovat
+            </button>
+            <button
+              id="btn-delete-folder"
+              type="button"
+              onclick="deleteActiveNotesFolder()"
+              class="hidden px-2 py-1.5 rounded-lg text-xs font-medium bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer shrink-0"
+              title="Smazat vybranou složku (soubory se přesunou o úroveň výš)"
+            >
+              Smazat
+            </button>
+          </div>
+
+          <!-- Přepínač souborů -->
+          <div id="notes-switcher-bar" class="hidden flex items-center gap-1.5">
+            <select
+              id="notes-selector"
+              onchange="switchNote(this.value)"
+              class="flex-1 min-w-0 rounded-lg bg-[var(--card)] border border-[var(--border)] px-2.5 py-1.5 text-xs font-medium text-[var(--foreground)] cursor-pointer"
+              aria-label="Výběr souboru poznámek"
+            ></select>
+            <button
+              type="button"
+              onclick="moveActiveNoteToFolder()"
+              class="px-2 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer shrink-0"
+              title="Přesunout soubor do jiné složky"
+            >
+              Přesunout
+            </button>
+            <button
+              type="button"
+              onclick="deleteActiveNote()"
+              class="px-2 py-1.5 rounded-lg text-xs font-medium bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer shrink-0"
+              title="Odebrat aktuální soubor"
+            >
+              Odebrat
+            </button>
+          </div>
+        </div>
+
+        <div id="notes-body" class="p-4 overflow-y-auto flex-1">
+          <div id="notes-status" class="hidden mb-3 px-3 py-2 rounded-lg text-xs border"></div>
+          <div id="notes-empty" class="border-2 border-dashed border-[var(--border)] rounded-xl p-6 text-center space-y-2.5 bg-[var(--background)]">
+            <p class="text-sm font-medium text-[var(--foreground)]">Otevřete své poznámky</p>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              Přetáhněte sem jeden nebo více souborů <strong>.md</strong>, <strong>.docx</strong> nebo <strong>.pdf</strong>, případně je vyberte z disku. Soubory můžete třídit do složek.
+            </p>
+            <div class="pt-1">
+              <label class="inline-block px-3.5 py-2 rounded-lg text-xs font-semibold bg-teal-600 text-white hover:bg-teal-700 transition-colors cursor-pointer shadow-sm">
+                Vybrat soubory (.md, .docx, .pdf)
+                <input type="file" multiple accept=".md,.markdown,.txt,.docx,.pdf,text/markdown,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onchange="handleNotesFileSelect(event)" class="hidden" />
+              </label>
+            </div>
+          </div>
+          <article id="notes-content" class="hidden md-prose"></article>
+          <div id="notes-pdf-wrap" class="hidden h-full">
+            <iframe id="notes-pdf-frame" class="w-full h-[calc(100vh-14rem)] min-h-[420px] rounded-lg border border-[var(--border)] bg-white" title="Náhled PDF poznámek"></iframe>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'kvizovac_questions_v1';
+    const STORAGE_SETS_KEY = 'kvizovac_sets_v1';
+    const LETTERS = ['A', 'B', 'C', 'D'];
+
+    let questionSets = [];
+    let activeSetId = null;
+    let questions = [];
+    let editingId = null;
+    let currentView = 'editor';
+
+    // Stav běžícího kvízu
+    let quizState = {
+      items: [],
+      currentIndex: 0,
+      score: 0,
+      instantFeedback: true,
+      answered: false,
+      answers: [] // { item, selectedIndex, isCorrect }
+    };
+
+    function getActiveSet() {
+      return questionSets.find(s => s.id === activeSetId) || questionSets[0];
+    }
+
+    // Bezpečné úložiště (podpora více sad otázek)
+    function saveQuestions() {
+      const active = getActiveSet();
+      if (active) {
+        active.questions = questions;
+      }
+      try {
+        localStorage.setItem(STORAGE_SETS_KEY, JSON.stringify({
+          sets: questionSets,
+          activeSetId
+        }));
+      } catch (e) {
+        // Fallback v paměti při blokovaném localStorage
+      }
+      updateCounts();
+      renderSetSelectors();
+    }
+
+    function loadQuestions() {
+      try {
+        const rawSets = localStorage.getItem(STORAGE_SETS_KEY);
+        if (rawSets) {
+          const parsed = JSON.parse(rawSets);
+          if (parsed && Array.isArray(parsed.sets) && parsed.sets.length > 0) {
+            questionSets = parsed.sets;
+            activeSetId = parsed.activeSetId && questionSets.some(s => s.id === parsed.activeSetId)
+              ? parsed.activeSetId
+              : questionSets[0].id;
+          }
+        }
+        // Migrace ze starší verze (jedna sada)
+        if (questionSets.length === 0) {
+          let legacyQuestions = [];
+          const rawLegacy = localStorage.getItem(STORAGE_KEY);
+          if (rawLegacy) {
+            const parsedLegacy = JSON.parse(rawLegacy);
+            if (Array.isArray(parsedLegacy)) legacyQuestions = parsedLegacy;
+          }
+          const defaultId = 'set-default';
+          questionSets = [{ id: defaultId, name: 'Výchozí sada', questions: legacyQuestions }];
+          activeSetId = defaultId;
+        }
+      } catch (e) {
+        questionSets = [{ id: 'set-default', name: 'Výchozí sada', questions: [] }];
+        activeSetId = 'set-default';
+      }
+      const active = getActiveSet();
+      questions = active ? active.questions : [];
+      updateCounts();
+      renderSetSelectors();
+    }
+
+    function renderSetSelectors() {
+      const optionsHtml = questionSets.map(s =>
+        `<option value="${escapeHtml(s.id)}" ${s.id === activeSetId ? 'selected' : ''}>${escapeHtml(s.name)} (${s.questions.length})</option>`
+      ).join('');
+      const editorSel = document.getElementById('set-selector');
+      if (editorSel) editorSel.innerHTML = optionsHtml;
+      const quizSel = document.getElementById('quiz-set-selector');
+      if (quizSel) quizSel.innerHTML = optionsHtml;
+
+      const delBtn = document.getElementById('btn-delete-set');
+      if (delBtn) delBtn.classList.toggle('hidden', questionSets.length <= 1);
+    }
+
+    function switchSet(setId) {
+      const target = questionSets.find(s => s.id === setId);
+      if (!target) return;
+      activeSetId = target.id;
+      questions = target.questions;
+      cancelEdit();
+      saveQuestions();
+      renderQuestionsList();
+    }
+
+    function createNewSet(customName = null, initialQuestions = []) {
+      let name = customName;
+      if (name === null) {
+        name = prompt('Název nové sady otázek:', `Sada ${questionSets.length + 1}`);
+        if (name === null) return null;
+        name = name.trim() || `Sada ${questionSets.length + 1}`;
+      }
+      const newSet = {
+        id: 'set-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+        name,
+        questions: [...initialQuestions]
+      };
+      questionSets.push(newSet);
+      activeSetId = newSet.id;
+      questions = newSet.questions;
+      cancelEdit();
+      saveQuestions();
+      renderQuestionsList();
+      return newSet;
+    }
+
+    function renameActiveSet() {
+      const active = getActiveSet();
+      if (!active) return;
+      const newName = prompt('Nový název sady:', active.name);
+      if (newName === null) return;
+      const trimmed = newName.trim();
+      if (!trimmed) return;
+      active.name = trimmed;
+      saveQuestions();
+    }
+
+    function deleteActiveSet() {
+      if (questionSets.length <= 1) return;
+      const active = getActiveSet();
+      if (!confirm(`Opravdu chcete smazat celou sadu „${active.name}“ (${active.questions.length} otázek)?`)) return;
+      questionSets = questionSets.filter(s => s.id !== active.id);
+      activeSetId = questionSets[0].id;
+      questions = questionSets[0].questions;
+      cancelEdit();
+      saveQuestions();
+      renderQuestionsList();
+    }
+
+    function updateCounts() {
+      document.getElementById('nav-count').textContent = questions.length;
+      document.getElementById('list-count').textContent = questions.length;
+      const clearBtn = document.getElementById('btn-clear-all');
+      clearBtn.classList.toggle('hidden', questions.length === 0);
+    }
+
+    // Přepínání pohledů
+    function switchView(view) {
+      currentView = view;
+      const editorEl = document.getElementById('view-editor');
+      const quizEl = document.getElementById('view-quiz');
+      const tabEditor = document.getElementById('tab-editor');
+      const tabQuiz = document.getElementById('tab-quiz');
+
+      if (view === 'editor') {
+        editorEl.classList.remove('hidden');
+        quizEl.classList.add('hidden');
+        tabEditor.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white shadow-sm transition-all cursor-pointer';
+        tabQuiz.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-all cursor-pointer';
+        renderQuestionsList();
+      } else {
+        editorEl.classList.add('hidden');
+        quizEl.classList.remove('hidden');
+        tabQuiz.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white shadow-sm transition-all cursor-pointer';
+        tabEditor.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-all cursor-pointer';
+        renderQuizSetup();
+      }
+    }
+
+    const OPTION_ACCENTS = [
+      { bg: 'rgba(37, 99, 235, 0.14)', text: '#3b82f6', border: 'rgba(37, 99, 235, 0.35)' },   // A - modrá
+      { bg: 'rgba(217, 119, 6, 0.14)', text: '#f59e0b', border: 'rgba(217, 119, 6, 0.35)' },   // B - jantarová
+      { bg: 'rgba(13, 148, 136, 0.14)', text: '#14b8a6', border: 'rgba(13, 148, 136, 0.35)' }, // C - tyrkysová
+      { bg: 'rgba(225, 29, 72, 0.14)', text: '#f43f5e', border: 'rgba(225, 29, 72, 0.35)' }    // D - růžovo-červená
+    ];
+
+    // Zvýraznění vybrané správné možnosti ve formuláři
+    function updateCorrectUI() {
+      const checked = document.querySelector('input[name="correctOption"]:checked');
+      const val = checked ? Number(checked.value) : 0;
+      document.getElementById('selected-correct-label').textContent = LETTERS[val];
+
+      document.querySelectorAll('.option-row').forEach((row, idx) => {
+        const badge = row.querySelector('.letter-badge');
+        if (idx === val) {
+          badge.style.backgroundColor = '#10b981';
+          badge.style.color = '#ffffff';
+          badge.style.borderColor = '#10b981';
+          row.style.borderColor = '#10b981';
+        } else {
+          const acc = OPTION_ACCENTS[idx];
+          badge.style.backgroundColor = acc.bg;
+          badge.style.color = acc.text;
+          badge.style.borderColor = acc.border;
+          row.style.borderColor = 'var(--border)';
+        }
+      });
+    }
+
+    // Odeslání formuláře
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      const text = document.getElementById('input-question').value.trim();
+      const options = [0, 1, 2, 3].map(i => document.getElementById(`opt-${i}`).value.trim());
+      const correctIndex = Number(document.querySelector('input[name="correctOption"]:checked').value);
+      const explanation = document.getElementById('input-explanation').value.trim();
+
+      if (!text || options.some(o => !o)) return;
+
+      if (editingId) {
+        const idx = questions.findIndex(q => q.id === editingId);
+        if (idx !== -1) {
+          questions[idx] = { id: editingId, text, options, correctIndex, explanation };
+        }
+        showFeedback('Otázka byla upravena.');
+        cancelEdit();
+      } else {
+        questions.push({
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          text,
+          options,
+          correctIndex,
+          explanation
+        });
+        resetForm();
+        showFeedback('Otázka byla přidána.');
+      }
+
+      saveQuestions();
+      renderQuestionsList();
+      document.getElementById('input-question').focus();
+    }
+
+    function showFeedback(msg) {
+      const el = document.getElementById('form-feedback');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 2500);
+    }
+
+    function resetForm() {
+      document.getElementById('question-form').reset();
+      document.querySelector('input[name="correctOption"][value="0"]').checked = true;
+      updateCorrectUI();
+    }
+
+    function editQuestion(id) {
+      const q = questions.find(item => item.id === id);
+      if (!q) return;
+
+      editingId = id;
+      const detailsEl = document.getElementById('manual-editor-details');
+      if (detailsEl) detailsEl.open = true;
+      document.getElementById('form-title').textContent = 'Upravit otázku';
+      document.getElementById('btn-submit').textContent = 'Uložit změny';
+      document.getElementById('btn-cancel-edit').classList.remove('hidden');
+
+      document.getElementById('input-question').value = q.text;
+      q.options.forEach((opt, i) => {
+        document.getElementById(`opt-${i}`).value = opt;
+      });
+      document.querySelector(`input[name="correctOption"][value="${q.correctIndex}"]`).checked = true;
+      document.getElementById('input-explanation').value = q.explanation || '';
+      updateCorrectUI();
+
+      if (detailsEl) detailsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById('input-question').focus();
+    }
+
+    function cancelEdit() {
+      editingId = null;
+      document.getElementById('form-title').textContent = 'Ruční přidání / generování otázky (alternativa)';
+      document.getElementById('btn-submit').textContent = 'Přidat otázku';
+      document.getElementById('btn-cancel-edit').classList.add('hidden');
+      resetForm();
+    }
+
+    function deleteQuestion(id) {
+      questions = questions.filter(q => q.id !== id);
+      if (editingId === id) cancelEdit();
+      saveQuestions();
+      renderQuestionsList();
+    }
+
+    function clearAllQuestions() {
+      if (questions.length === 0) return;
+      if (!confirm('Opravdu chcete smazat všechny vytvořené otázky?')) return;
+      questions = [];
+      cancelEdit();
+      saveQuestions();
+      renderQuestionsList();
+    }
+
+    // Vykreslení seznamu otázek
+    function renderQuestionsList() {
+      const container = document.getElementById('questions-list');
+      if (questions.length === 0) {
+        container.innerHTML = `
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 text-center text-xs text-[var(--muted-foreground)]">
+            Zatím jste nepřidali žádnou otázku. Vyplňte formulář výše nebo klikněte na <strong>Načíst ukázku</strong>.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = questions.map((q, index) => `
+        <article class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex items-start justify-between gap-3">
+            <div class="space-y-1">
+              <span class="text-xs font-mono text-[var(--muted-foreground)]">#${index + 1}</span>
+              <h3 class="text-sm font-semibold text-[var(--foreground)]">${escapeHtml(q.text)}</h3>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onclick="editQuestion('${q.id}')"
+                class="px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer"
+              >
+                Upravit
+              </button>
+              <button
+                type="button"
+                onclick="deleteQuestion('${q.id}')"
+                class="px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--background)] border border-[var(--border)] text-[var(--error)] hover:opacity-80 cursor-pointer"
+              >
+                Smazat
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${q.options.map((opt, i) => {
+              const isCorrect = i === q.correctIndex;
+              return `
+                <div class="flex items-center gap-2 px-3 py-2 rounded-lg text-xs border ${
+                  isCorrect
+                    ? 'bg-[var(--background)] border-[var(--success)] text-[var(--foreground)] font-medium'
+                    : 'bg-[var(--background)] border-[var(--border)] text-[var(--muted-foreground)]'
+                }">
+                  <span class="w-5 h-5 rounded flex items-center justify-center text-xs font-semibold shrink-0" style="${
+                    isCorrect
+                      ? 'background-color: var(--success); color: #ffffff;'
+                      : 'background-color: var(--card); color: var(--muted-foreground);'
+                  }">${LETTERS[i]}</span>
+                  <span class="truncate">${escapeHtml(opt)}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          ${q.explanation ? `
+            <p class="text-xs text-[var(--muted-foreground)] pt-1 border-t border-[var(--border)]">
+              <strong>Vysvětlení:</strong> ${escapeHtml(q.explanation)}
+            </p>
+          ` : ''}
+        </article>
+      `).join('');
+      renderMath(container);
+    }
+
+    // Ukázkové otázky
+    function loadSampleQuestions() {
+      const sample = [
+        {
+          id: 'sample-1',
+          text: 'Který prvek má v periodické tabulce chemickou značku Au?',
+          options: ['Stříbro', 'Zlato', 'Hliník', 'Argon'],
+          correctIndex: 1,
+          explanation: 'Značka Au pochází z latinského názvu aurum (zlato).'
+        },
+        {
+          id: 'sample-2',
+          text: 'Kolik bitů tvoří jeden bajt (byte)?',
+          options: ['4 bity', '8 bitů', '16 bitů', '32 bitů'],
+          correctIndex: 1,
+          explanation: 'Standardní 1 bajt obsahuje 8 bitů a dokáže reprezentovat 256 různých hodnot.'
+        },
+        {
+          id: 'sample-3',
+          text: 'Která planeta sluneční soustavy je nejblíže ke Slunci?',
+          options: ['Venuše', 'Mars', 'Merkur', 'Země'],
+          correctIndex: 2,
+          explanation: 'Pořadí planet od Slunce začíná Merkurem, následuje Venuše a Země.'
+        },
+        {
+          id: 'sample-4',
+          text: 'Ve kterém roce vznikla samostatná Česká republika?',
+          options: ['1989', '1991', '1993', '1995'],
+          correctIndex: 2,
+          explanation: 'Samostatná Česká republika vznikla 1. ledna 1993 rozdělením Československa.'
+        }
+      ];
+
+      const existingIds = new Set(questions.map(q => q.id));
+      const toAdd = sample.filter(s => !existingIds.has(s.id));
+      questions = [...questions, ...toAdd];
+      saveQuestions();
+      renderQuestionsList();
+      showFeedback(toAdd.length ? `Přidány ${toAdd.length} ukázkové otázky.` : 'Ukázkové otázky už jsou načteny.');
+    }
+
+    // Export / Import JSON
+    function exportQuestions() {
+      if (questions.length === 0) {
+        alert('Nejsou žádné otázky k exportu.');
+        return;
+      }
+      const blob = new Blob([JSON.stringify(questions, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'kviz-otazky.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function toggleImportPanel() {
+      document.getElementById('import-panel').classList.toggle('hidden');
+    }
+
+    function setImportStatus(msg, isError = false) {
+      const el = document.getElementById('import-status');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      el.style.color = isError ? 'var(--error)' : 'var(--success)';
+    }
+
+    function handleDragOver(e) {
+      e.preventDefault();
+      document.getElementById('import-dropzone').classList.add('dropzone-active');
+    }
+
+    function handleDragLeave(e) {
+      e.preventDefault();
+      document.getElementById('import-dropzone').classList.remove('dropzone-active');
+    }
+
+    function handleFileDrop(e) {
+      e.preventDefault();
+      document.getElementById('import-dropzone').classList.remove('dropzone-active');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) processImportedFile(file);
+    }
+
+    function importQuestions(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      processImportedFile(file);
+      event.target.value = '';
+    }
+
+    function processImportedFile(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const content = String(e.target.result || '');
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        let imported = [];
+
+        try {
+          if (ext === 'json' || content.trim().startsWith('[') || content.trim().startsWith('{')) {
+            const parsed = JSON.parse(content);
+            const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.questions) ? parsed.questions : []);
+            imported = arr.filter(q =>
+              q && typeof q.text === 'string' &&
+              Array.isArray(q.options) && q.options.length === 4 &&
+              typeof q.correctIndex === 'number' && q.correctIndex >= 0 && q.correctIndex <= 3
+            ).map(q => ({
+              id: q.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
+              text: q.text.trim(),
+              options: q.options.map(o => String(o).trim()),
+              correctIndex: q.correctIndex,
+              explanation: q.explanation ? String(q.explanation).trim() : ''
+            }));
+          } else if (ext === 'csv' || ext === 'tsv') {
+            imported = parseCsvQuestions(content, ext === 'tsv' ? '\t' : null);
+          } else {
+            imported = parseTxtQuestions(content);
+          }
+
+          if (imported.length === 0) {
+            setImportStatus('V souboru nebyly nalezeny žádné platné A/B/C/D otázky. Zkontrolujte formát podle ukázky níže.', true);
+            return;
+          }
+
+          const asNewSet = document.getElementById('import-as-new-set')?.checked;
+          if (asNewSet) {
+            const setName = file.name.replace(/\.[^.]+$/, '').trim() || `Import (${file.name})`;
+            createNewSet(setName, imported);
+            setImportStatus(`Vytvořena nová sada „${setName}“ s ${imported.length} otázkami.`, false);
+          } else {
+            questions = [...questions, ...imported];
+            saveQuestions();
+            renderQuestionsList();
+            setImportStatus(`Úspěšně importováno ${imported.length} otázek do aktuální sady ze souboru „${file.name}“.`, false);
+          }
+        } catch (err) {
+          setImportStatus('Nepodařilo se zpracovat soubor. Zkontrolujte jeho kódování (UTF-8) a formát.', true);
+        }
+      };
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    function parseCsvQuestions(content, forcedDelimiter = null) {
+      const lines = content.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (lines.length === 0) return [];
+
+      const delimiter = forcedDelimiter || (lines[0].includes(';') ? ';' : (lines[0].includes('\t') ? '\t' : ','));
+      const result = [];
+
+      for (let i = 0; i < lines.length; i++) {
+        const cols = splitCsvLine(lines[i], delimiter).map(c => c.trim());
+        if (cols.length < 6) continue;
+
+        // Přeskočit hlavičku
+        if (i === 0 && /^(otazka|otázka|question)/i.test(cols[0])) continue;
+
+        const text = cols[0];
+        const options = [cols[1], cols[2], cols[3], cols[4]];
+        if (!text || options.some(o => !o)) continue;
+
+        let correctIndex = 0;
+        const ansRaw = (cols[5] || '').trim();
+        const letterIdx = LETTERS.indexOf(ansRaw.toUpperCase());
+        if (letterIdx !== -1) {
+          correctIndex = letterIdx;
+        } else if (/^[1-4]$/.test(ansRaw)) {
+          correctIndex = Number(ansRaw) - 1;
+        } else if (/^[0-3]$/.test(ansRaw)) {
+          correctIndex = Number(ansRaw);
+        } else {
+          const textMatch = options.findIndex(o => o.toLowerCase() === ansRaw.toLowerCase());
+          if (textMatch !== -1) correctIndex = textMatch;
+        }
+
+        result.push({
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + i,
+          text,
+          options,
+          correctIndex,
+          explanation: cols[6] || ''
+        });
+      }
+      return result;
+    }
+
+    function splitCsvLine(line, delimiter) {
+      const out = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === delimiter && !inQuotes) {
+          out.push(cur);
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      out.push(cur);
+      return out;
+    }
+
+    function parseTxtQuestions(content) {
+      const blocks = content.split(/\r?\n\s*\r?\n/).map(b => b.trim()).filter(Boolean);
+      const result = [];
+
+      for (const block of blocks) {
+        const lines = block.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (lines.length < 5) continue;
+
+        let questionLines = [];
+        const options = [null, null, null, null];
+        let correctIndex = -1;
+        let explanation = '';
+
+        for (const line of lines) {
+          const optMatch = line.match(/^([A-Da-d])[)\].:\-]\s*(.+)$/);
+          const ansMatch = line.match(/^(?:spravna(?:\s+odpoved)?|správná(?:\s+odpověď)?|odpoved|odpověď|answer)\s*[:\-]\s*([A-Da-d1-4])/i);
+          const expMatch = line.match(/^(?:vysvetleni|vysvětlení|explanation)\s*[:\-]\s*(.+)$/i);
+
+          if (optMatch) {
+            const idx = LETTERS.indexOf(optMatch[1].toUpperCase());
+            let optText = optMatch[2].trim();
+            if (/^\*\s*|\s*\*$|\[x\]/i.test(optText)) {
+              correctIndex = idx;
+              optText = optText.replace(/^\*\s*|\s*\*$/g, '').replace(/\[x\]\s*/gi, '').trim();
+            }
+            options[idx] = optText;
+          } else if (ansMatch) {
+            const val = ansMatch[1].toUpperCase();
+            correctIndex = LETTERS.includes(val) ? LETTERS.indexOf(val) : Number(val) - 1;
+          } else if (expMatch) {
+            explanation = expMatch[1].trim();
+          } else if (options.every(o => o === null)) {
+            questionLines.push(line.replace(/^\d+[.)]\s*/, ''));
+          }
+        }
+
+        const qText = questionLines.join(' ').trim();
+        if (qText && options.every(o => o && o.length > 0)) {
+          result.push({
+            id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+            text: qText,
+            options,
+            correctIndex: correctIndex >= 0 && correctIndex <= 3 ? correctIndex : 0,
+            explanation
+          });
+        }
+      }
+      return result;
+    }
+
+    function downloadSampleTxt() {
+      const sampleTxt = `Jaké je hlavní město České republiky?
+A) Brno
+B) Praha *
+C) Ostrava
+D) Plzeň
+Vysvětlení: Praha je hlavním městem ČR.
+
+Kolik bitů tvoří jeden bajt (byte)?
+A) 4 bity
+B) 8 bitů *
+C) 16 bitů
+D) 32 bitů
+Vysvětlení: Standardní 1 bajt má 8 bitů.
+
+Který prvek má chemickou značku Au?
+A) Stříbro
+B) Hliník
+C) Zlato
+D) Argon
+Správná odpověď: C
+`;
+      const blob = new Blob([sampleTxt], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'vzor-otazky.txt';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // LOGIKA KVÍZU
+    function renderQuizSetup() {
+      document.getElementById('quiz-empty').classList.add('hidden');
+      document.getElementById('quiz-setup').classList.add('hidden');
+      document.getElementById('quiz-active').classList.add('hidden');
+      document.getElementById('quiz-results').classList.add('hidden');
+
+      if (questions.length === 0) {
+        document.getElementById('quiz-empty').classList.remove('hidden');
+        return;
+      }
+
+      document.getElementById('setup-count').textContent = questions.length;
+      document.getElementById('quiz-setup').classList.remove('hidden');
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function startQuiz(onlyWrong = false) {
+      const shuffleQ = document.getElementById('opt-shuffle-questions').checked;
+      const shuffleA = document.getElementById('opt-shuffle-answers').checked;
+      const instant = document.getElementById('opt-instant-feedback').checked;
+
+      let sourceQuestions = questions;
+      if (onlyWrong) {
+        const wrongIds = new Set(quizState.answers.filter(a => !a.isCorrect).map(a => a.item.id));
+        sourceQuestions = questions.filter(q => wrongIds.has(q.id));
+        if (sourceQuestions.length === 0) return;
+      }
+
+      let prepared = sourceQuestions.map(q => {
+        if (!shuffleA) {
+          return { ...q, options: [...q.options] };
+        }
+        const indexed = q.options.map((text, idx) => ({ text, isCorrect: idx === q.correctIndex }));
+        const mixed = shuffleArray(indexed);
+        return {
+          ...q,
+          options: mixed.map(m => m.text),
+          correctIndex: mixed.findIndex(m => m.isCorrect)
+        };
+      });
+
+      if (shuffleQ) {
+        prepared = shuffleArray(prepared);
+      }
+
+      quizState = {
+        items: prepared,
+        currentIndex: 0,
+        score: 0,
+        instantFeedback: instant,
+        answered: false,
+        answers: []
+      };
+
+      document.getElementById('quiz-setup').classList.add('hidden');
+      document.getElementById('quiz-results').classList.add('hidden');
+      document.getElementById('quiz-active').classList.remove('hidden');
+
+      renderCurrentQuestion();
+    }
+
+    function renderCurrentQuestion() {
+      const { items, currentIndex, score, instantFeedback } = quizState;
+      const item = items[currentIndex];
+      quizState.answered = false;
+
+      document.getElementById('quiz-progress-text').textContent = `Otázka ${currentIndex + 1} z ${items.length}`;
+      document.getElementById('quiz-score-live').textContent = instantFeedback ? `Skóre: ${score}` : 'Režim testu';
+      document.getElementById('quiz-score-live').classList.toggle('opacity-60', !instantFeedback);
+      document.getElementById('quiz-progress-bar').style.width = `${((currentIndex) / items.length) * 100}%`;
+
+      document.getElementById('quiz-question-text').textContent = item.text;
+      document.getElementById('quiz-explanation-box').classList.add('hidden');
+
+      const nextBtn = document.getElementById('btn-next-question');
+      nextBtn.disabled = true;
+      nextBtn.textContent = currentIndex === items.length - 1 ? 'Dokončit kvíz' : 'Další otázka';
+
+      const optionsEl = document.getElementById('quiz-options');
+      optionsEl.innerHTML = item.options.map((opt, idx) => {
+        const acc = OPTION_ACCENTS[idx];
+        return `
+        <button
+          type="button"
+          data-idx="${idx}"
+          onclick="selectAnswer(${idx})"
+          class="quiz-option w-full text-left flex items-center gap-3 p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] hover:border-blue-500 transition-colors cursor-pointer"
+        >
+          <span class="quiz-letter w-7 h-7 rounded-md flex items-center justify-center text-xs font-semibold border shrink-0" style="background-color: ${acc.bg}; color: ${acc.text}; border-color: ${acc.border};">
+            ${LETTERS[idx]}
+          </span>
+          <span class="text-sm text-[var(--foreground)]">${escapeHtml(opt)}</span>
+        </button>
+      `;
+      }).join('');
+      renderMath(document.getElementById('quiz-question-text'));
+      renderMath(optionsEl);
+    }
+
+    function selectAnswer(selectedIndex) {
+      if (quizState.answered && quizState.instantFeedback) return;
+
+      const item = quizState.items[quizState.currentIndex];
+      const isCorrect = selectedIndex === item.correctIndex;
+
+      if (quizState.instantFeedback) {
+        quizState.answered = true;
+        if (isCorrect) quizState.score++;
+        quizState.answers.push({ item, selectedIndex, isCorrect });
+        document.getElementById('quiz-score-live').textContent = `Skóre: ${quizState.score}`;
+
+        document.querySelectorAll('.quiz-option').forEach((btn, idx) => {
+          btn.disabled = true;
+          btn.classList.remove('cursor-pointer', 'hover:border-blue-500');
+          const letter = btn.querySelector('.quiz-letter');
+
+          if (idx === item.correctIndex) {
+            btn.style.borderColor = '#10b981';
+            btn.style.backgroundColor = 'rgba(16, 185, 129, 0.14)';
+            btn.style.boxShadow = '0 0 0 1px #10b981';
+            letter.style.backgroundColor = '#10b981';
+            letter.style.borderColor = '#10b981';
+            letter.style.color = '#ffffff';
+          } else if (idx === selectedIndex && !isCorrect) {
+            btn.style.borderColor = '#f43f5e';
+            btn.style.backgroundColor = 'rgba(244, 63, 94, 0.14)';
+            btn.style.boxShadow = '0 0 0 1px #f43f5e';
+            letter.style.backgroundColor = '#f43f5e';
+            letter.style.borderColor = '#f43f5e';
+            letter.style.color = '#ffffff';
+          } else {
+            btn.style.opacity = '0.55';
+          }
+        });
+
+        if (item.explanation) {
+          const expTextEl = document.getElementById('quiz-explanation-text');
+          expTextEl.textContent = item.explanation;
+          document.getElementById('quiz-explanation-box').classList.remove('hidden');
+          renderMath(expTextEl);
+        }
+      } else {
+        // Režim testu: uživatel může odpověď změnit před kliknutím na Další
+        quizState.answered = true;
+        const existingIdx = quizState.answers.findIndex(a => a.item === item);
+        if (existingIdx !== -1) {
+          quizState.answers[existingIdx] = { item, selectedIndex, isCorrect };
+        } else {
+          quizState.answers.push({ item, selectedIndex, isCorrect });
+        }
+
+        document.querySelectorAll('.quiz-option').forEach((btn, idx) => {
+          const letter = btn.querySelector('.quiz-letter');
+          if (idx === selectedIndex) {
+            btn.style.borderColor = 'var(--primary)';
+            letter.style.backgroundColor = 'var(--primary)';
+            letter.style.borderColor = 'var(--primary)';
+            letter.style.color = 'var(--primary-foreground)';
+          } else {
+            btn.style.borderColor = 'var(--border)';
+            letter.style.backgroundColor = 'var(--card)';
+            letter.style.borderColor = 'var(--border)';
+            letter.style.color = 'var(--foreground)';
+          }
+        });
+      }
+
+      document.getElementById('btn-next-question').disabled = false;
+    }
+
+    function nextQuestion() {
+      if (!quizState.answered) return;
+
+      if (quizState.currentIndex < quizState.items.length - 1) {
+        quizState.currentIndex++;
+        renderCurrentQuestion();
+      } else {
+        finishQuiz();
+      }
+    }
+
+    function finishQuiz() {
+      document.getElementById('quiz-active').classList.add('hidden');
+      document.getElementById('quiz-results').classList.remove('hidden');
+
+      const total = quizState.items.length;
+      const correctCount = quizState.answers.filter(a => a.isCorrect).length;
+      const pct = Math.round((correctCount / total) * 100);
+
+      const scoreEl = document.getElementById('result-score-big');
+      scoreEl.textContent = `${correctCount} / ${total} (${pct} %)`;
+      scoreEl.style.color = pct >= 80 ? '#10b981' : (pct >= 50 ? '#f59e0b' : '#f43f5e');
+
+      let msg = 'Dobrý pokus, zkuste si projít chybné odpovědi níže.';
+      if (pct === 100) msg = 'Perfektní výsledek! Všechny odpovědi jsou správně.';
+      else if (pct >= 80) msg = 'Skvělá práce! Máte výborný přehled.';
+      else if (pct >= 50) msg = 'Slušný výsledek, ale je tu ještě prostor ke zlepšení.';
+      document.getElementById('result-message').textContent = msg;
+
+      const hasWrong = correctCount < total;
+      document.getElementById('btn-retry-wrong').classList.toggle('hidden', !hasWrong);
+
+      const reviewEl = document.getElementById('results-review-list');
+      reviewEl.innerHTML = quizState.answers.map((entry, idx) => {
+        const { item, selectedIndex, isCorrect } = entry;
+        return `
+          <div class="bg-[var(--card)] border rounded-xl p-4 space-y-2" style="border-color: ${isCorrect ? 'var(--success)' : 'var(--error)'}">
+            <div class="flex items-start justify-between gap-2">
+              <p class="text-sm font-semibold text-[var(--foreground)]">${idx + 1}. ${escapeHtml(item.text)}</p>
+              <span class="px-2 py-0.5 rounded text-xs font-semibold shrink-0" style="background-color: ${isCorrect ? 'var(--success)' : 'var(--error)'}; color: #ffffff;">
+                ${isCorrect ? 'Správně' : 'Špatně'}
+              </span>
+            </div>
+            <div class="text-xs space-y-1">
+              <p class="text-[var(--muted-foreground)]">
+                Vaše odpověď: <strong class="text-[var(--foreground)]">${LETTERS[selectedIndex]} – ${escapeHtml(item.options[selectedIndex])}</strong>
+              </p>
+              ${!isCorrect ? `
+                <p style="color: var(--success);">
+                  Správná odpověď: <strong>${LETTERS[item.correctIndex]} – ${escapeHtml(item.options[item.correctIndex])}</strong>
+                </p>
+              ` : ''}
+              ${item.explanation ? `
+                <p class="text-[var(--muted-foreground)] pt-1">${escapeHtml(item.explanation)}</p>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+      renderMath(reviewEl);
+    }
+
+    function renderMath(el) {
+      if (!el || typeof renderMathInElement !== 'function') return;
+      try {
+        renderMathInElement(el, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false },
+            { left: '\\[', right: '\\]', display: true },
+            { left: '\\(', right: '\\)', display: false }
+          ],
+          throwOnError: false
+        });
+      } catch (e) {}
+    }
+
+    function renderAllVisibleMath() {
+      renderMath(document.getElementById('questions-list'));
+      renderMath(document.getElementById('quiz-question-text'));
+      renderMath(document.getElementById('quiz-options'));
+      renderMath(document.getElementById('quiz-explanation-text'));
+      renderMath(document.getElementById('results-review-list'));
+      renderMath(document.getElementById('notes-content'));
+    }
+
+    // Klávesové zkratky během kvízu
+    document.addEventListener('keydown', (e) => {
+      if (currentView !== 'quiz') return;
+      if (document.getElementById('quiz-active').classList.contains('hidden')) return;
+
+      const key = e.key.toLowerCase();
+      const map = { a: 0, b: 1, c: 2, d: 3, '1': 0, '2': 1, '3': 2, '4': 3 };
+      if (key in map) {
+        selectAnswer(map[key]);
+      } else if (key === 'enter' && !document.getElementById('btn-next-question').disabled) {
+        e.preventDefault();
+        nextQuestion();
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // ==========================================
+    // AUTOMATICKÉ GENEROVÁNÍ 4 ODPOVĚDÍ A–D
+    // ==========================================
+    const AI_CONFIG_KEY = 'kvizovac_ai_config_v1';
+    let aiConfig = {
+      provider: 'local',
+      apiKey: '',
+      geminiModel: 'gemini-3.8-flash',
+      customUrl: 'http://localhost:11434/v1/chat/completions',
+      customModel: 'llama3.2'
+    };
+
+    function loadAiConfig() {
+      try {
+        const raw = localStorage.getItem(AI_CONFIG_KEY);
+        if (raw) {
+          aiConfig = { ...aiConfig, ...JSON.parse(raw) };
+        }
+      } catch (e) {}
+
+      if (!aiConfig.geminiModel || aiConfig.geminiModel.startsWith('gemini-2.0')) {
+        aiConfig.geminiModel = 'gemini-3.8-flash';
+      }
+
+      document.getElementById('ai-provider').value = aiConfig.provider;
+      document.getElementById('ai-api-key').value = aiConfig.apiKey || '';
+      document.getElementById('ai-gemini-model').value = aiConfig.geminiModel;
+      document.getElementById('ai-custom-url').value = aiConfig.customUrl || '';
+      document.getElementById('ai-custom-model').value = aiConfig.customModel || '';
+      updateAiSettingsUI();
+    }
+
+    function saveAiConfig() {
+      aiConfig = {
+        provider: document.getElementById('ai-provider').value,
+        apiKey: document.getElementById('ai-api-key').value.trim(),
+        geminiModel: document.getElementById('ai-gemini-model').value || 'gemini-3.8-flash',
+        customUrl: document.getElementById('ai-custom-url').value.trim(),
+        customModel: document.getElementById('ai-custom-model').value.trim()
+      };
+      try {
+        localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(aiConfig));
+      } catch (e) {}
+      updateAiSettingsUI();
+    }
+
+    function onAiProviderChange() {
+      saveAiConfig();
+    }
+
+    function updateAiSettingsUI() {
+      const p = aiConfig.provider;
+      document.getElementById('ai-key-wrap').classList.toggle('hidden', p === 'local');
+      document.getElementById('ai-gemini-wrap').classList.toggle('hidden', p !== 'gemini');
+      document.getElementById('ai-custom-wrap').classList.toggle('hidden', p !== 'custom');
+      const labels = {
+        local: 'Lokální',
+        gemini: 'Gemini',
+        openai: 'OpenAI',
+        custom: 'Vlastní API'
+      };
+      document.getElementById('ai-mode-badge').textContent = labels[p] || 'Lokální';
+    }
+
+    function toggleAiSettings() {
+      document.getElementById('ai-settings-panel').classList.toggle('hidden');
+    }
+
+    function setAiStatus(message, type = 'info') {
+      const el = document.getElementById('ai-status');
+      el.textContent = message;
+      el.classList.remove('hidden');
+      if (type === 'error') {
+        el.style.color = 'var(--error)';
+      } else if (type === 'success') {
+        el.style.color = 'var(--success)';
+      } else {
+        el.style.color = 'var(--muted-foreground)';
+      }
+    }
+
+    async function generateAnswersForQuestion() {
+      const questionText = document.getElementById('input-question').value.trim();
+      if (!questionText) {
+        setAiStatus('Nejprve napište text otázky.', 'error');
+        document.getElementById('input-question').focus();
+        return;
+      }
+
+      const btn = document.getElementById('btn-generate-answers');
+      const originalText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Generuji...';
+      setAiStatus('Generuji 4 možnosti a označuji správnou odpověď...', 'info');
+
+      try {
+        let result;
+        if (aiConfig.provider === 'local') {
+          result = generateLocalAnswers(questionText);
+        } else {
+          result = await generateWithAI(questionText, aiConfig);
+        }
+
+        // Vyplnění formuláře a označení správné odpovědi
+        result.options.forEach((opt, i) => {
+          document.getElementById(`opt-${i}`).value = opt;
+        });
+        document.querySelector(`input[name="correctOption"][value="${result.correctIndex}"]`).checked = true;
+        updateCorrectUI();
+
+        if (result.explanation) {
+          document.getElementById('input-explanation').value = result.explanation;
+        }
+
+        setAiStatus(`Hotovo! Vygenerovány 4 možnosti a správná odpověď byla označena jako ${LETTERS[result.correctIndex]}.`, 'success');
+      } catch (err) {
+        setAiStatus(err.message || 'Nepodařilo se vygenerovat odpovědi.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+      }
+    }
+
+    async function generateWithAI(questionText, config) {
+      if ((config.provider === 'gemini' || config.provider === 'openai') && !config.apiKey) {
+        document.getElementById('ai-settings-panel').classList.remove('hidden');
+        throw new Error('Zadejte prosím API klíč v Nastavení AI nebo přepněte na Lokální režim.');
+      }
+
+      const systemPrompt = 'Jsi tvůrce českých znalostních kvízů. K zadané otázce vytvoř přesně 4 věrohodné možnosti odpovědí (1 správná, 3 věrohodné chybné). Odpověz VÝHRADNĚ platným JSON objektem bez markdownu ve tvaru: {"options": ["...", "...", "...", "..."], "correctIndex": 0, "explanation": "krátké české vysvětlení"}. Správnou odpověď umísti na náhodný index 0 až 3.';
+      const userPrompt = `Otázka: ${questionText}`;
+
+      let rawText = '';
+
+      try {
+        if (config.provider === 'gemini') {
+          const geminiModel = config.geminiModel || 'gemini-3.8-flash';
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(config.apiKey)}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.7 }
+            })
+          });
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.error?.message || `Chyba Gemini API (${res.status})`);
+          }
+          const data = await res.json();
+          rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        } else {
+          const url = config.provider === 'openai'
+            ? 'https://api.openai.com/v1/chat/completions'
+            : (config.customUrl || 'http://localhost:11434/v1/chat/completions');
+          const model = config.provider === 'openai'
+            ? 'gpt-4o-mini'
+            : (config.customModel || 'llama3.2');
+
+          const headers = { 'Content-Type': 'application/json' };
+          if (config.apiKey) {
+            headers['Authorization'] = `Bearer ${config.apiKey}`;
+          }
+
+          const res = await fetch(url, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              model,
+              temperature: 0.7,
+              messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: userPrompt }
+              ]
+            })
+          });
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.error?.message || `Chyba API (${res.status})`);
+          }
+          const data = await res.json();
+          rawText = data.choices?.[0]?.message?.content || '';
+        }
+      } catch (networkErr) {
+        if (networkErr.name === 'TypeError') {
+          throw new Error('Síťový požadavek byl zablokován (CORS/CSP v náhledu). Stáhněte si tento HTML soubor a otevřete jej přímo v prohlížeči, nebo použijte Lokální režim.');
+        }
+        throw networkErr;
+      }
+
+      const cleaned = rawText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+      let parsed;
+      try {
+        parsed = JSON.parse(cleaned);
+      } catch (e) {
+        throw new Error('AI nevrátila platný JSON formát. Zkuste to prosím znovu.');
+      }
+
+      if (!Array.isArray(parsed.options) || parsed.options.length !== 4 || typeof parsed.correctIndex !== 'number') {
+        throw new Error('Odpověď AI neobsahuje přesně 4 možnosti a index správné odpovědi.');
+      }
+
+      // Náhodné promíchání možností, aby správná nebyla vždy na stejném písmenu
+      const indexed = parsed.options.map((text, idx) => ({
+        text: String(text),
+        isCorrect: idx === parsed.correctIndex
+      }));
+      const mixed = shuffleArray(indexed);
+
+      return {
+        options: mixed.map(m => m.text),
+        correctIndex: mixed.findIndex(m => m.isCorrect),
+        explanation: parsed.explanation ? String(parsed.explanation) : ''
+      };
+    }
+
+    function normalizeText(str) {
+      return str
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9\s%+\-*/^.,]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function generateLocalAnswers(questionText) {
+      // 1. Zkusit matematiku (procenta a aritmetické výrazy)
+      const mathResult = trySolveMath(questionText);
+      if (mathResult) return mathResult;
+
+      // 2. Zkusit vestavěnou znalostní bázi
+      const norm = normalizeText(questionText);
+      const kb = [
+        { keys: ['hlavni mesto', 'cesk', 'cr'], ans: 'Praha', wrong: ['Brno', 'Ostrava', 'Plzeň'], exp: 'Hlavním a největším městem České republiky je Praha.' },
+        { keys: ['hlavni mesto', 'slovens'], ans: 'Bratislava', wrong: ['Košice', 'Žilina', 'Nitra'], exp: 'Hlavním městem Slovenské republiky je Bratislava.' },
+        { keys: ['hlavni mesto', 'nemeck'], ans: 'Berlín', wrong: ['Mnichov', 'Hamburk', 'Frankfurt'], exp: 'Hlavním městem Německa je Berlín.' },
+        { keys: ['hlavni mesto', 'franc'], ans: 'Paříž', wrong: ['Lyon', 'Marseille', 'Nice'], exp: 'Hlavním městem Francie je Paříž.' },
+        { keys: ['hlavni mesto', 'ital'], ans: 'Řím', wrong: ['Milán', 'Benátky', 'Neapol'], exp: 'Hlavním městem Itálie je Řím.' },
+        { keys: ['hlavni mesto', 'japons'], ans: 'Tokio', wrong: ['Kjóto', 'Ósaka', 'Jokohama'], exp: 'Hlavním městem Japonska je Tokio.' },
+        { keys: ['hlavni mesto', 'usa', 'spojen'], ans: 'Washington, D.C.', wrong: ['New York', 'Los Angeles', 'Chicago'], exp: 'Hlavním městem USA je Washington, D.C.' },
+        { keys: ['nejvyssi hora', 'cesk', 'cr'], ans: 'Sněžka (1 603 m)', wrong: ['Praděd (1 491 m)', 'Lysá hora (1 324 m)', 'Klínovec (1 244 m)'], exp: 'Nejvyšší horou České republiky je Sněžka v Krkonoších.' },
+        { keys: ['nejvyssi hora', 'svet'], ans: 'Mount Everest', wrong: ['K2', 'Kančendženga', 'Mont Blanc'], exp: 'Mount Everest v Himálaji dosahuje výšky 8 848,86 m n. m.' },
+        { keys: ['nejdelsi reka', 'cesk', 'cr'], ans: 'Vltava', wrong: ['Labe', 'Morava', 'Dyje'], exp: 'Nejdelší řekou na území ČR je Vltava (430 km).' },
+        { keys: ['zlato', 'znacka'], ans: 'Au', wrong: ['Ag', 'Fe', 'Cu'], exp: 'Chemická značka zlata pochází z latinského aurum (Au).' },
+        { keys: ['stribro', 'znacka'], ans: 'Ag', wrong: ['Au', 'Si', 'Al'], exp: 'Chemická značka stříbra pochází z latinského argentum (Ag).' },
+        { keys: ['voda', 'vzorec'], ans: 'H₂O', wrong: ['CO₂', 'H₂O₂', 'NaCl'], exp: 'Molekula vody se skládá ze dvou atomů vodíku a jednoho atomu kyslíku.' },
+        { keys: ['bajt', 'byte', 'bit'], ans: '8 bitů', wrong: ['4 bity', '16 bitů', '32 bitů'], exp: 'Jeden bajt (byte) standardně tvoří 8 bitů.' },
+        { keys: ['nejblize', 'slunc', 'planeta'], ans: 'Merkur', wrong: ['Venuše', 'Země', 'Mars'], exp: 'Merkur je první a nejbližší planeta ke Slunci.' },
+        { keys: ['nejvetsi planeta', 'slunecni'], ans: 'Jupiter', wrong: ['Saturn', 'Uran', 'Neptun'], exp: 'Jupiter je zdaleka největší planeta sluneční soustavy.' },
+        { keys: ['vznikla', 'ceska republika'], ans: '1993', wrong: ['1989', '1991', '1995'], exp: 'Samostatná Česká republika vznikla 1. ledna 1993.' },
+        { keys: ['sametova revoluce', 'rok'], ans: '1989', wrong: ['1968', '1991', '1993'], exp: 'Sametová revoluce proběhla v listopadu 1989.' },
+        { keys: ['karel iv', 'univerzita'], ans: '1348', wrong: ['1316', '1378', '1415'], exp: 'Univerzita Karlova byla založena Karlem IV. v roce 1348.' },
+        { keys: ['rychlost svetla'], ans: 'cca 300 000 km/s', wrong: ['cca 30 000 km/s', 'cca 3 000 km/s', 'cca 340 m/s'], exp: 'Rychlost světla ve vakuu je přibližně 299 792 km/s.' },
+        { keys: ['html', 'znamena'], ans: 'HyperText Markup Language', wrong: ['High Text Machine Language', 'Hyperlink Transfer Main Language', 'Home Tool Markup Language'], exp: 'HTML je značkovací jazyk pro tvorbu webových stránek.' },
+        { keys: ['cpu', 'pocitac'], ans: 'Procesor (centrální procesorová jednotka)', wrong: ['Operační paměť', 'Grafická karta', 'Pevný disk'], exp: 'CPU (Central Processing Unit) je hlavní výpočetní jednotka počítače.' }
+      ];
+
+      let bestMatch = null;
+      let bestScore = 0;
+      for (const entry of kb) {
+        const hits = entry.keys.filter(k => norm.includes(k)).length;
+        if (hits >= 2 && hits > bestScore) {
+          bestScore = hits;
+          bestMatch = entry;
+        }
+      }
+
+      if (bestMatch) {
+        const all = [{ text: bestMatch.ans, isCorrect: true }, ...bestMatch.wrong.map(w => ({ text: w, isCorrect: false }))];
+        const mixed = shuffleArray(all);
+        return {
+          options: mixed.map(m => m.text),
+          correctIndex: mixed.findIndex(m => m.isCorrect),
+          explanation: bestMatch.exp
+        };
+      }
+
+      document.getElementById('ai-settings-panel').classList.remove('hidden');
+      throw new Error('Lokální režim umí vyřešit matematiku a základní znalostní otázky. Pro libovolnou otázku vyberte v Nastavení AI poskytovatele (Gemini / OpenAI / Ollama) a vložte API klíč.');
+    }
+
+    function trySolveMath(text) {
+      // Procenta: např. "25 % z 200" nebo "25% ze 400"
+      const pctMatch = text.match(/(\d+(?:[.,]\d+)?)\s*%\s*(?:z|ze|of)\s*(\d+(?:[.,]\d+)?)/i);
+      let correct = null;
+      let exprLabel = '';
+
+      if (pctMatch) {
+        const p = parseFloat(pctMatch[1].replace(',', '.'));
+        const base = parseFloat(pctMatch[2].replace(',', '.'));
+        correct = (p / 100) * base;
+        exprLabel = `${p} % z ${base} = ${formatNum(correct)}`;
+      } else {
+        // Běžné aritmetické výrazy: např. "15 * 6", "120 / 4", "25 + 18 - 3", "2^5"
+        const exprMatch = text.match(/(-?\d+(?:[.,]\d+)?(?:\s*[+\-*/×÷^]\s*-?\d+(?:[.,]\d+)?)+)/);
+        if (exprMatch) {
+          const rawExpr = exprMatch[1]
+            .replace(/,/g, '.')
+            .replace(/×/g, '*')
+            .replace(/÷/g, '/')
+            .replace(/\^/g, '**');
+          if (/^[0-9+\-*/().\s*]+$/.test(rawExpr)) {
+            try {
+              const val = Function(`"use strict"; return (${rawExpr})`)();
+              if (typeof val === 'number' && Number.isFinite(val)) {
+                correct = Math.round(val * 10000) / 10000;
+                exprLabel = `Výsledek výrazu je ${formatNum(correct)}.`;
+              }
+            } catch (e) {}
+          }
+        }
+      }
+
+      if (correct === null) return null;
+
+      // Vygenerování 3 věrohodných chybných čísel
+      const distractors = new Set();
+      const deltas = Number.isInteger(correct)
+        ? [-10, -5, -2, -1, 1, 2, 4, 5, 10, 12, -12]
+        : [-2, -1, -0.5, 0.5, 1, 2, 5];
+
+      let guard = 0;
+      while (distractors.size < 3 && guard < 40) {
+        guard++;
+        const delta = deltas[Math.floor(Math.random() * deltas.length)];
+        const candidate = Math.round((correct + delta) * 10000) / 10000;
+        if (candidate !== correct && formatNum(candidate) !== formatNum(correct)) {
+          distractors.add(formatNum(candidate));
+        }
+      }
+
+      const all = [
+        { text: formatNum(correct), isCorrect: true },
+        ...[...distractors].slice(0, 3).map(d => ({ text: d, isCorrect: false }))
+      ];
+      const mixed = shuffleArray(all);
+
+      return {
+        options: mixed.map(m => m.text),
+        correctIndex: mixed.findIndex(m => m.isCorrect),
+        explanation: exprLabel
+      };
+    }
+
+    function formatNum(n) {
+      return Number.isInteger(n) ? String(n) : String(n).replace('.', ',');
+    }
+
+    // ==========================================
+    // ČTEČKA POZNÁMEK (.md) VEDLE KVÍZU
+    // ==========================================
+    const NOTES_STORAGE_KEY = 'kvizovac_notes_md_v1';
+    const NOTES_LIBRARY_KEY = 'kvizovac_notes_lib_v1';
+    const NOTES_WIDTH_KEY = 'kvizovac_notes_width_v1';
+    const DEFAULT_NOTES_FOLDER = 'Obecné';
+    let notesOpen = false;
+    let notesFolders = [DEFAULT_NOTES_FOLDER];
+    let activeFolderFilter = '__all__';
+    let notesLibrary = []; // [{ id, name, type: 'md'|'docx'|'pdf', folder, content, html, objectUrl, dataUrl }]
+    let activeNoteId = null;
+    let notesWidthPct = 45;
+
+    function applyNotesWidth(pct) {
+      notesWidthPct = Math.min(75, Math.max(25, Math.round(pct * 10) / 10));
+      const grid = document.getElementById('workspace-grid');
+      if (grid) {
+        grid.style.setProperty('--notes-width', `${notesWidthPct}%`);
+      }
+      try {
+        localStorage.setItem(NOTES_WIDTH_KEY, String(notesWidthPct));
+      } catch (e) {}
+    }
+
+    function adjustNotesWidth(deltaPct) {
+      applyNotesWidth(notesWidthPct + deltaPct);
+    }
+
+    function startNotesResize(e) {
+      e.preventDefault();
+      const grid = document.getElementById('workspace-grid');
+      const resizer = document.getElementById('notes-resizer');
+      if (!grid || !resizer) return;
+
+      resizer.classList.add('resizing');
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+
+      const onMove = (ev) => {
+        const rect = grid.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const rightPx = rect.right - ev.clientX;
+        const pct = (rightPx / rect.width) * 100;
+        applyNotesWidth(pct);
+      };
+
+      const onUp = () => {
+        resizer.classList.remove('resizing');
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+      };
+
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    }
+
+    function toggleNotesPanel(forceState) {
+      notesOpen = typeof forceState === 'boolean' ? forceState : !notesOpen;
+      const shell = document.getElementById('app-shell');
+      const grid = document.getElementById('workspace-grid');
+      const resizer = document.getElementById('notes-resizer');
+      const panel = document.getElementById('notes-panel');
+      const btn = document.getElementById('btn-toggle-notes');
+
+      if (notesOpen) {
+        shell.classList.remove('max-w-4xl');
+        shell.classList.add('max-w-7xl');
+        grid.className = 'workspace-split space-y-6 lg:space-y-0';
+        grid.style.setProperty('--notes-width', `${notesWidthPct}%`);
+        resizer.classList.remove('hidden');
+        panel.classList.remove('hidden');
+        btn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-teal-600 text-white border border-teal-600 shadow-sm transition-all cursor-pointer';
+      } else {
+        shell.classList.remove('max-w-7xl');
+        shell.classList.add('max-w-4xl');
+        grid.className = 'space-y-6';
+        resizer.classList.add('hidden');
+        panel.classList.add('hidden');
+        btn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition-all cursor-pointer';
+      }
+    }
+
+    function handleNotesDragOver(e) {
+      e.preventDefault();
+      document.getElementById('notes-panel').classList.add('dropzone-active');
+    }
+
+    function handleNotesDragLeave(e) {
+      e.preventDefault();
+      document.getElementById('notes-panel').classList.remove('dropzone-active');
+    }
+
+    const SUPPORTED_NOTE_EXTS = new Set(['md', 'markdown', 'txt', 'docx', 'pdf']);
+
+    function isSupportedNoteFile(name) {
+      const ext = (String(name || '').split('.').pop() || '').toLowerCase();
+      return SUPPORTED_NOTE_EXTS.has(ext);
+    }
+
+    function setNotesStatus(msg, isError = false) {
+      const el = document.getElementById('notes-status');
+      if (!el) return;
+      if (!msg) {
+        el.classList.add('hidden');
+        el.textContent = '';
+        return;
+      }
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      if (isError) {
+        el.style.borderColor = 'rgba(244, 63, 94, 0.35)';
+        el.style.backgroundColor = 'rgba(244, 63, 94, 0.1)';
+        el.style.color = '#e11d48';
+      } else {
+        el.style.borderColor = 'rgba(16, 185, 129, 0.35)';
+        el.style.backgroundColor = 'rgba(16, 185, 129, 0.1)';
+        el.style.color = '#059669';
+      }
+    }
+
+    function readAllDirectoryEntries(dirReader) {
+      return new Promise((resolve) => {
+        const all = [];
+        let lastErr = null;
+        const readBatch = () => {
+          dirReader.readEntries((entries) => {
+            if (!entries || entries.length === 0) {
+              resolve({ entries: all, error: lastErr });
+            } else {
+              all.push(...entries);
+              readBatch();
+            }
+          }, (err) => {
+            lastErr = err;
+            resolve({ entries: all, error: lastErr });
+          });
+        };
+        readBatch();
+      });
+    }
+
+    async function collectFromFileSystemHandle(handle, prefixPath, outFiles, outFolders) {
+      if (!handle) return;
+      if (handle.kind === 'file') {
+        if (!isSupportedNoteFile(handle.name)) return;
+        const file = await handle.getFile();
+        if (file) {
+          outFiles.push({ file, relativeFolder: prefixPath || DEFAULT_NOTES_FOLDER });
+        }
+      } else if (handle.kind === 'directory') {
+        const dirPath = prefixPath ? `${prefixPath}/${handle.name}` : handle.name;
+        outFolders.push(dirPath);
+        for await (const child of handle.values()) {
+          await collectFromFileSystemHandle(child, dirPath, outFiles, outFolders);
+        }
+      }
+    }
+
+    async function collectEntriesFromWebkit(entry, prefixPath, outFiles, outFolders, errors) {
+      if (!entry) return;
+      if (entry.isFile) {
+        if (!isSupportedNoteFile(entry.name)) return;
+        const file = await new Promise((resolve) => entry.file(resolve, (err) => {
+          errors.push(err);
+          resolve(null);
+        }));
+        if (file) {
+          outFiles.push({ file, relativeFolder: prefixPath || DEFAULT_NOTES_FOLDER });
+        }
+      } else if (entry.isDirectory) {
+        const dirPath = prefixPath ? `${prefixPath}/${entry.name}` : entry.name;
+        outFolders.push(dirPath);
+        const reader = entry.createReader();
+        const { entries: children, error } = await readAllDirectoryEntries(reader);
+        if (error) errors.push(error);
+        for (const child of children) {
+          await collectEntriesFromWebkit(child, dirPath, outFiles, outFolders, errors);
+        }
+      }
+    }
+
+    async function handleNotesDrop(e) {
+      e.preventDefault();
+      document.getElementById('notes-panel').classList.remove('dropzone-active');
+      setNotesStatus('');
+      const baseFolder = activeFolderFilter === '__all__' ? '' : activeFolderFilter;
+
+      // DŮLEŽITÉ: DataTransfer items musíme přečíst synchronně ještě před prvním await
+      const items = Array.from(e.dataTransfer?.items || []);
+      const handlePromises = items
+        .filter(it => typeof it.getAsFileSystemHandle === 'function')
+        .map(it => it.getAsFileSystemHandle().catch(() => null));
+      const webkitEntries = items
+        .map(it => (typeof it.webkitGetAsEntry === 'function' ? it.webkitGetAsEntry() : null))
+        .filter(Boolean);
+      const plainFiles = Array.from(e.dataTransfer?.files || []);
+
+      const collectedFiles = [];
+      const collectedFolders = [];
+      const errors = [];
+
+      // 1. Zkusit moderní File System Access API (nejspolehlivější v Chrome/Edge)
+      if (handlePromises.length > 0) {
+        const handles = (await Promise.all(handlePromises)).filter(Boolean);
+        if (handles.some(h => h.kind === 'directory')) {
+          for (const handle of handles) {
+            try {
+              await collectFromFileSystemHandle(handle, baseFolder, collectedFiles, collectedFolders);
+            } catch (err) {
+              errors.push(err);
+            }
+          }
+        }
+      }
+
+      // 2. Fallback na webkitGetAsEntry, pokud předchozí krok nenačetl soubory ze složky
+      if (collectedFiles.length === 0 && webkitEntries.some(en => en.isDirectory)) {
+        collectedFolders.length = 0;
+        for (const entry of webkitEntries) {
+          await collectEntriesFromWebkit(entry, baseFolder, collectedFiles, collectedFolders, errors);
+        }
+      }
+
+      if (collectedFolders.length > 0 || collectedFiles.length > 0) {
+        collectedFolders.forEach(f => ensureFolderExists(f));
+        if (collectedFiles.length > 0) {
+          await loadNotesFileItems(collectedFiles);
+          if (collectedFolders.length > 0) {
+            activeFolderFilter = normalizeFolderPath(collectedFolders[0]);
+            saveNotesLibrary();
+            renderMarkdownNotes();
+          }
+          setNotesStatus(`Načteno ${collectedFiles.length} souborů${collectedFolders.length > 0 ? ` do složky „${collectedFolders[0]}“` : ''}.`, false);
+        } else {
+          activeFolderFilter = normalizeFolderPath(collectedFolders[0]);
+          saveNotesLibrary();
+          renderMarkdownNotes();
+          if (!notesOpen) toggleNotesPanel(true);
+          if (errors.length > 0) {
+            setNotesStatus('Prohlížeč zablokoval čtení obsahu přetažené složky (často při otevření z file://). Použijte prosím tlačítko „+ Složku“ nahoře.', true);
+          } else {
+            setNotesStatus('Ve složce nebyly nalezeny žádné podporované soubory (.md, .txt, .docx, .pdf).', true);
+          }
+        }
+        return;
+      }
+
+      // 3. Běžné přetažení jednotlivých souborů
+      const supportedPlain = plainFiles.filter(f => isSupportedNoteFile(f.name));
+      if (supportedPlain.length > 0) {
+        const target = baseFolder || DEFAULT_NOTES_FOLDER;
+        await loadNotesFileItems(supportedPlain.map(file => ({ file, relativeFolder: target })));
+        setNotesStatus(`Načteno ${supportedPlain.length} souborů.`, false);
+      } else if (plainFiles.length > 0) {
+        setNotesStatus('Nepodporovaný formát. Podporované jsou soubory .md, .txt, .docx a .pdf.', true);
+      }
+    }
+
+    function handleNotesFileSelect(event) {
+      const files = Array.from(event.target.files || []).filter(f => isSupportedNoteFile(f.name));
+      const target = activeFolderFilter === '__all__' ? DEFAULT_NOTES_FOLDER : activeFolderFilter;
+      if (files.length > 0) {
+        loadNotesFileItems(files.map(file => ({ file, relativeFolder: target })));
+      }
+      event.target.value = '';
+    }
+
+    async function handleNotesDirSelect(event) {
+      const files = Array.from(event.target.files || []).filter(f => isSupportedNoteFile(f.name));
+      event.target.value = '';
+      if (files.length === 0) return;
+
+      const baseFolder = activeFolderFilter === '__all__' ? '' : activeFolderFilter;
+      let firstRootFolder = null;
+      const items = files.map(file => {
+        const rel = String(file.webkitRelativePath || '');
+        const parts = rel.split('/').filter(Boolean);
+        parts.pop(); // odstranit název souboru
+        const relDir = parts.join('/');
+        const fullFolder = baseFolder
+          ? (relDir ? `${baseFolder}/${relDir}` : baseFolder)
+          : (relDir || DEFAULT_NOTES_FOLDER);
+        if (!firstRootFolder && parts.length > 0) {
+          firstRootFolder = baseFolder ? `${baseFolder}/${parts[0]}` : parts[0];
+        }
+        return { file, relativeFolder: fullFolder };
+      });
+
+      await loadNotesFileItems(items);
+      if (firstRootFolder) {
+        activeFolderFilter = normalizeFolderPath(firstRootFolder);
+        saveNotesLibrary();
+        renderMarkdownNotes();
+      }
+    }
+
+    function normalizeFolderPath(raw) {
+      const parts = String(raw || '')
+        .split('/')
+        .map(p => p.trim())
+        .filter(Boolean);
+      return parts.length > 0 ? parts.join('/') : DEFAULT_NOTES_FOLDER;
+    }
+
+    function ensureFolderExists(folderPath) {
+      const clean = normalizeFolderPath(folderPath);
+      const parts = clean.split('/');
+      let acc = '';
+      for (const part of parts) {
+        acc = acc ? `${acc}/${part}` : part;
+        if (!notesFolders.includes(acc)) {
+          notesFolders.push(acc);
+        }
+      }
+      return clean;
+    }
+
+    function isFolderOrSubfolder(folderPath, parentPath) {
+      return folderPath === parentPath || folderPath.startsWith(parentPath + '/');
+    }
+
+    function getSortedFolders() {
+      return [...notesFolders].sort((a, b) => {
+        if (a === DEFAULT_NOTES_FOLDER) return -1;
+        if (b === DEFAULT_NOTES_FOLDER) return 1;
+        return a.localeCompare(b, 'cs');
+      });
+    }
+
+    function createNotesFolder() {
+      const inFolder = activeFolderFilter !== '__all__' ? activeFolderFilter : '';
+      const promptMsg = inFolder
+        ? `Název nové podsložky ve složce „${inFolder}“:\n(Pro kořenovou složku začněte lomítkem, např. /Nová)`
+        : 'Název nové složky (pro vnoření použijte lomítko, např. Matematika/Analýza):';
+      const raw = prompt(promptMsg, '');
+      if (!raw || !raw.trim()) return;
+      const trimmed = raw.trim();
+      const fullPath = trimmed.startsWith('/')
+        ? normalizeFolderPath(trimmed.slice(1))
+        : (inFolder ? normalizeFolderPath(`${inFolder}/${trimmed}`) : normalizeFolderPath(trimmed));
+      const clean = ensureFolderExists(fullPath);
+      activeFolderFilter = clean;
+      saveNotesLibrary();
+      renderMarkdownNotes();
+    }
+
+    function renameActiveNotesFolder() {
+      if (activeFolderFilter === '__all__' || activeFolderFilter === DEFAULT_NOTES_FOLDER) return;
+      const oldPath = activeFolderFilter;
+      const parts = oldPath.split('/');
+      const parentPrefix = parts.slice(0, -1).join('/');
+      const currentName = parts[parts.length - 1];
+
+      const raw = prompt(`Nový název složky „${oldPath}“:`, currentName);
+      if (!raw || !raw.trim()) return;
+      const trimmed = raw.trim().replace(/^\/+|\/+$/g, '');
+      if (!trimmed) return;
+
+      const newPath = trimmed.includes('/')
+        ? normalizeFolderPath(trimmed)
+        : (parentPrefix ? normalizeFolderPath(`${parentPrefix}/${trimmed}`) : normalizeFolderPath(trimmed));
+
+      if (newPath === oldPath) return;
+
+      // Aktualizovat složku a všechny její podsložky
+      const updatedFolders = new Set();
+      notesFolders.forEach(f => {
+        if (f === oldPath) {
+          updatedFolders.add(newPath);
+        } else if (f.startsWith(oldPath + '/')) {
+          updatedFolders.add(newPath + f.slice(oldPath.length));
+        } else {
+          updatedFolders.add(f);
+        }
+      });
+      notesFolders = Array.from(updatedFolders);
+      ensureFolderExists(newPath);
+
+      // Aktualizovat cesty u všech souborů ve složce a podsložkách
+      notesLibrary.forEach(n => {
+        const nf = n.folder || DEFAULT_NOTES_FOLDER;
+        if (nf === oldPath) {
+          n.folder = newPath;
+        } else if (nf.startsWith(oldPath + '/')) {
+          n.folder = newPath + nf.slice(oldPath.length);
+        }
+      });
+
+      activeFolderFilter = newPath;
+      saveNotesLibrary();
+      renderMarkdownNotes();
+    }
+
+    function switchNotesFolder(folderValue) {
+      activeFolderFilter = folderValue;
+      const visible = getFilteredNotes();
+      if (visible.length > 0 && !visible.some(n => n.id === activeNoteId)) {
+        activeNoteId = visible[0].id;
+      }
+      saveNotesLibrary();
+      renderMarkdownNotes();
+    }
+
+    function deleteActiveNotesFolder() {
+      if (activeFolderFilter === '__all__' || activeFolderFilter === DEFAULT_NOTES_FOLDER) return;
+      const parentParts = activeFolderFilter.split('/').slice(0, -1);
+      const fallbackFolder = parentParts.length > 0 ? parentParts.join('/') : DEFAULT_NOTES_FOLDER;
+      if (!confirm(`Smazat složku „${activeFolderFilter}“ (včetně případných podsložek)? Soubory se přesunou do „${fallbackFolder}“.`)) return;
+      notesLibrary.forEach(n => {
+        const nf = n.folder || DEFAULT_NOTES_FOLDER;
+        if (isFolderOrSubfolder(nf, activeFolderFilter)) {
+          n.folder = fallbackFolder;
+        }
+      });
+      notesFolders = notesFolders.filter(f => !isFolderOrSubfolder(f, activeFolderFilter));
+      activeFolderFilter = parentParts.length > 0 ? fallbackFolder : '__all__';
+      saveNotesLibrary();
+      renderMarkdownNotes();
+    }
+
+    function moveActiveNoteToFolder() {
+      const activeNote = notesLibrary.find(n => n.id === activeNoteId);
+      if (!activeNote) return;
+      const listHint = getSortedFolders().join(', ');
+      const target = prompt(`Do které složky přesunout „${activeNote.name}“?\n(Existující: ${listHint} — podsložku zadáte pomocí /, např. Složka/Podsložka)`, activeNote.folder || DEFAULT_NOTES_FOLDER);
+      if (!target || !target.trim()) return;
+      const clean = ensureFolderExists(target.trim());
+      activeNote.folder = clean;
+      if (activeFolderFilter !== '__all__' && !isFolderOrSubfolder(clean, activeFolderFilter)) {
+        activeFolderFilter = clean;
+      }
+      saveNotesLibrary();
+      renderMarkdownNotes();
+    }
+
+    function getFilteredNotes() {
+      if (activeFolderFilter === '__all__') return notesLibrary;
+      return notesLibrary.filter(n => isFolderOrSubfolder(n.folder || DEFAULT_NOTES_FOLDER, activeFolderFilter));
+    }
+
+    function saveNotesLibrary() {
+      try {
+        // Ukládáme serializovatelnou verzi (bez dočasných objectUrl)
+        const serializable = notesLibrary.map(n => ({
+          id: n.id,
+          name: n.name,
+          type: n.type || 'md',
+          folder: n.folder || DEFAULT_NOTES_FOLDER,
+          content: n.content || '',
+          html: n.html || '',
+          dataUrl: n.dataUrl || ''
+        }));
+        localStorage.setItem(NOTES_LIBRARY_KEY, JSON.stringify({
+          folders: notesFolders,
+          activeFolderFilter,
+          notes: serializable,
+          activeNoteId
+        }));
+      } catch (err) {
+        // Pokud je překročena kvóta localStorage (např. velké PDF), uložíme alespoň bez dataUrl
+        try {
+          const light = notesLibrary.map(n => ({
+            id: n.id,
+            name: n.name,
+            type: n.type || 'md',
+            folder: n.folder || DEFAULT_NOTES_FOLDER,
+            content: n.content || '',
+            html: n.html || ''
+          }));
+          localStorage.setItem(NOTES_LIBRARY_KEY, JSON.stringify({
+            folders: notesFolders,
+            activeFolderFilter,
+            notes: light,
+            activeNoteId
+          }));
+        } catch (e2) {}
+      }
+    }
+
+    async function loadNotesFileItems(fileItems) {
+      let lastLoadedId = null;
+
+      for (const { file, relativeFolder } of fileItems) {
+        const targetFolder = ensureFolderExists(relativeFolder || DEFAULT_NOTES_FOLDER);
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        let entry = {
+          id: 'note-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          name: file.name,
+          type: 'md',
+          folder: targetFolder,
+          content: '',
+          html: '',
+          objectUrl: '',
+          dataUrl: ''
+        };
+
+        try {
+          if (ext === 'pdf') {
+            entry.type = 'pdf';
+            entry.objectUrl = URL.createObjectURL(file);
+            if (file.size <= 1500000) {
+              entry.dataUrl = await new Promise((resolve) => {
+                const r = new FileReader();
+                r.onload = () => resolve(String(r.result || ''));
+                r.onerror = () => resolve('');
+                r.readAsDataURL(file);
+              });
+            }
+          } else if (ext === 'docx') {
+            entry.type = 'docx';
+            const arrayBuffer = await file.arrayBuffer();
+            if (typeof mammoth !== 'undefined' && typeof mammoth.convertToHtml === 'function') {
+              const res = await mammoth.convertToHtml({ arrayBuffer });
+              entry.html = res.value || '<p><em>Dokument neobsahuje žádný text.</em></p>';
+            } else {
+              entry.html = '<p><em>Knihovna pro načtení .docx se ještě načítá nebo není dostupná offline. Zkuste to za chvíli znovu.</em></p>';
+            }
+          } else {
+            entry.type = 'md';
+            entry.content = await file.text();
+          }
+        } catch (err) {
+          entry.type = 'md';
+          entry.content = `Nepodařilo se načíst soubor „${file.name}“.`;
+        }
+
+        const existing = notesLibrary.find(n => n.name === file.name && (n.folder || DEFAULT_NOTES_FOLDER) === targetFolder);
+        if (existing) {
+          if (existing.objectUrl) URL.revokeObjectURL(existing.objectUrl);
+          existing.type = entry.type;
+          existing.content = entry.content;
+          existing.html = entry.html;
+          existing.objectUrl = entry.objectUrl;
+          existing.dataUrl = entry.dataUrl;
+          lastLoadedId = existing.id;
+        } else {
+          notesLibrary.push(entry);
+          lastLoadedId = entry.id;
+        }
+      }
+
+      if (lastLoadedId) activeNoteId = lastLoadedId;
+      saveNotesLibrary();
+      renderMarkdownNotes();
+      if (!notesOpen) toggleNotesPanel(true);
+    }
+
+    function switchNote(noteId) {
+      if (!notesLibrary.some(n => n.id === noteId)) return;
+      activeNoteId = noteId;
+      saveNotesLibrary();
+      renderMarkdownNotes();
+      const bodyEl = document.getElementById('notes-body');
+      if (bodyEl) bodyEl.scrollTop = 0;
+    }
+
+    function deleteActiveNote() {
+      if (!activeNoteId) return;
+      const target = notesLibrary.find(n => n.id === activeNoteId);
+      if (target?.objectUrl) URL.revokeObjectURL(target.objectUrl);
+      notesLibrary = notesLibrary.filter(n => n.id !== activeNoteId);
+      const visible = getFilteredNotes();
+      activeNoteId = visible.length > 0 ? visible[0].id : (notesLibrary[0]?.id || null);
+      saveNotesLibrary();
+      renderMarkdownNotes();
+    }
+
+    function renderNotesSelector() {
+      const folderSel = document.getElementById('notes-folder-filter');
+      const renameFolderBtn = document.getElementById('btn-rename-folder');
+      const delFolderBtn = document.getElementById('btn-delete-folder');
+      const bar = document.getElementById('notes-switcher-bar');
+      const sel = document.getElementById('notes-selector');
+      if (!folderSel || !bar || !sel) return;
+
+      // Složky (hierarchicky seřazené s odsazením)
+      const sortedFolders = getSortedFolders();
+      folderSel.innerHTML = [
+        `<option value="__all__" ${activeFolderFilter === '__all__' ? 'selected' : ''}>📁 Všechny složky (${notesLibrary.length})</option>`,
+        ...sortedFolders.map(f => {
+          const parts = f.split('/');
+          const depth = parts.length - 1;
+          const label = parts[parts.length - 1];
+          const indent = depth > 0 ? '\u00A0\u00A0\u00A0'.repeat(depth) + '↳ ' : '';
+          const count = notesLibrary.filter(n => isFolderOrSubfolder(n.folder || DEFAULT_NOTES_FOLDER, f)).length;
+          return `<option value="${escapeHtml(f)}" ${activeFolderFilter === f ? 'selected' : ''}>${indent}📂 ${escapeHtml(label)} (${count})</option>`;
+        })
+      ].join('');
+
+      const canModifyFolder = activeFolderFilter !== '__all__' && activeFolderFilter !== DEFAULT_NOTES_FOLDER;
+      if (renameFolderBtn) renameFolderBtn.classList.toggle('hidden', !canModifyFolder);
+      if (delFolderBtn) delFolderBtn.classList.toggle('hidden', !canModifyFolder);
+
+      // Soubory
+      const visible = getFilteredNotes();
+      if (visible.length === 0) {
+        bar.classList.add('hidden');
+        sel.innerHTML = '';
+        return;
+      }
+
+      bar.classList.remove('hidden');
+      const iconFor = (type) => type === 'pdf' ? '📕 ' : (type === 'docx' ? '📘 ' : '📝 ');
+
+      const foldersWithVisible = sortedFolders.filter(f => visible.some(n => (n.folder || DEFAULT_NOTES_FOLDER) === f));
+      if (foldersWithVisible.length > 1) {
+        sel.innerHTML = foldersWithVisible.map(f => {
+          const inFolder = visible.filter(n => (n.folder || DEFAULT_NOTES_FOLDER) === f);
+          return `<optgroup label="${escapeHtml(f)}">${inFolder.map(n =>
+            `<option value="${escapeHtml(n.id)}" ${n.id === activeNoteId ? 'selected' : ''}>${iconFor(n.type)}${escapeHtml(n.name)}</option>`
+          ).join('')}</optgroup>`;
+        }).join('');
+      } else {
+        sel.innerHTML = visible.map(n =>
+          `<option value="${escapeHtml(n.id)}" ${n.id === activeNoteId ? 'selected' : ''}>${iconFor(n.type)}${escapeHtml(n.name)}</option>`
+        ).join('');
+      }
+    }
+
+    const CALLOUT_STYLES = {
+      note:      { title: 'Poznámka',   icon: '📝', accent: '#2563eb', bg: 'rgba(37, 99, 235, 0.07)',  border: 'rgba(37, 99, 235, 0.28)',  titleBg: 'rgba(37, 99, 235, 0.08)' },
+      info:      { title: 'Info',       icon: 'ℹ️', accent: '#0284c7', bg: 'rgba(2, 132, 199, 0.07)',  border: 'rgba(2, 132, 199, 0.28)',  titleBg: 'rgba(2, 132, 199, 0.08)' },
+      todo:      { title: 'Úkol',       icon: '☑️', accent: '#0284c7', bg: 'rgba(2, 132, 199, 0.07)',  border: 'rgba(2, 132, 199, 0.28)',  titleBg: 'rgba(2, 132, 199, 0.08)' },
+      tip:       { title: 'Tip',        icon: '💡', accent: '#0d9488', bg: 'rgba(13, 148, 136, 0.08)', border: 'rgba(13, 148, 136, 0.28)', titleBg: 'rgba(13, 148, 136, 0.09)' },
+      hint:      { title: 'Tip',        icon: '💡', accent: '#0d9488', bg: 'rgba(13, 148, 136, 0.08)', border: 'rgba(13, 148, 136, 0.28)', titleBg: 'rgba(13, 148, 136, 0.09)' },
+      important: { title: 'Důležité',   icon: '❗', accent: '#7c3aed', bg: 'rgba(124, 58, 237, 0.08)', border: 'rgba(124, 58, 237, 0.30)', titleBg: 'rgba(124, 58, 237, 0.09)' },
+      warning:   { title: 'Upozornění', icon: '⚠️', accent: '#d97706', bg: 'rgba(217, 119, 6, 0.08)',  border: 'rgba(217, 119, 6, 0.32)',  titleBg: 'rgba(217, 119, 6, 0.10)' },
+      caution:   { title: 'Pozor',      icon: '⚠️', accent: '#ea580c', bg: 'rgba(234, 88, 12, 0.08)',  border: 'rgba(234, 88, 12, 0.32)',  titleBg: 'rgba(234, 88, 12, 0.10)' },
+      attention: { title: 'Pozor',      icon: '⚠️', accent: '#d97706', bg: 'rgba(217, 119, 6, 0.08)',  border: 'rgba(217, 119, 6, 0.32)',  titleBg: 'rgba(217, 119, 6, 0.10)' },
+      danger:    { title: 'Nebezpečí',  icon: '⛔', accent: '#e11d48', bg: 'rgba(225, 29, 72, 0.08)',  border: 'rgba(225, 29, 72, 0.32)',  titleBg: 'rgba(225, 29, 72, 0.10)' },
+      error:     { title: 'Chyba',      icon: '❌', accent: '#e11d48', bg: 'rgba(225, 29, 72, 0.08)',  border: 'rgba(225, 29, 72, 0.32)',  titleBg: 'rgba(225, 29, 72, 0.10)' },
+      bug:       { title: 'Chyba',      icon: '🐛', accent: '#e11d48', bg: 'rgba(225, 29, 72, 0.08)',  border: 'rgba(225, 29, 72, 0.32)',  titleBg: 'rgba(225, 29, 72, 0.10)' },
+      failure:   { title: 'Neúspěch',   icon: '❌', accent: '#e11d48', bg: 'rgba(225, 29, 72, 0.08)',  border: 'rgba(225, 29, 72, 0.32)',  titleBg: 'rgba(225, 29, 72, 0.10)' },
+      success:   { title: 'Úspěch',     icon: '✅', accent: '#10b981', bg: 'rgba(16, 185, 129, 0.08)', border: 'rgba(16, 185, 129, 0.30)', titleBg: 'rgba(16, 185, 129, 0.09)' },
+      check:     { title: 'Hotovo',     icon: '✅', accent: '#10b981', bg: 'rgba(16, 185, 129, 0.08)', border: 'rgba(16, 185, 129, 0.30)', titleBg: 'rgba(16, 185, 129, 0.09)' },
+      done:      { title: 'Hotovo',     icon: '✅', accent: '#10b981', bg: 'rgba(16, 185, 129, 0.08)', border: 'rgba(16, 185, 129, 0.30)', titleBg: 'rgba(16, 185, 129, 0.09)' },
+      question:  { title: 'Otázka',     icon: '❓', accent: '#4f46e5', bg: 'rgba(79, 70, 229, 0.08)',  border: 'rgba(79, 70, 229, 0.28)',  titleBg: 'rgba(79, 70, 229, 0.09)' },
+      help:      { title: 'Nápověda',   icon: '❓', accent: '#4f46e5', bg: 'rgba(79, 70, 229, 0.08)',  border: 'rgba(79, 70, 229, 0.28)',  titleBg: 'rgba(79, 70, 229, 0.09)' },
+      faq:       { title: 'FAQ',        icon: '❓', accent: '#4f46e5', bg: 'rgba(79, 70, 229, 0.08)',  border: 'rgba(79, 70, 229, 0.28)',  titleBg: 'rgba(79, 70, 229, 0.09)' },
+      example:   { title: 'Příklad',    icon: '📋', accent: '#6366f1', bg: 'rgba(99, 102, 241, 0.08)', border: 'rgba(99, 102, 241, 0.28)', titleBg: 'rgba(99, 102, 241, 0.09)' },
+      abstract:  { title: 'Shrnutí',    icon: '📄', accent: '#0891b2', bg: 'rgba(8, 145, 178, 0.08)',  border: 'rgba(8, 145, 178, 0.28)',  titleBg: 'rgba(8, 145, 178, 0.09)' },
+      summary:   { title: 'Shrnutí',    icon: '📄', accent: '#0891b2', bg: 'rgba(8, 145, 178, 0.08)',  border: 'rgba(8, 145, 178, 0.28)',  titleBg: 'rgba(8, 145, 178, 0.09)' },
+      tldr:      { title: 'TL;DR',      icon: '📄', accent: '#0891b2', bg: 'rgba(8, 145, 178, 0.08)',  border: 'rgba(8, 145, 178, 0.28)',  titleBg: 'rgba(8, 145, 178, 0.09)' },
+      quote:     { title: 'Citace',     icon: '💬', accent: '#64748b', bg: 'rgba(100, 116, 139, 0.08)', border: 'rgba(100, 116, 139, 0.28)', titleBg: 'rgba(100, 116, 139, 0.09)' },
+      cite:      { title: 'Citace',     icon: '💬', accent: '#64748b', bg: 'rgba(100, 116, 139, 0.08)', border: 'rgba(100, 116, 139, 0.28)', titleBg: 'rgba(100, 116, 139, 0.09)' }
+    };
+
+    function transformCallouts(container) {
+      if (!container) return;
+      // Zpracováváme od nejhlouběji vnořených blockquote, aby fungovaly i vnořené callouty
+      const blockquotes = Array.from(container.querySelectorAll('blockquote')).reverse();
+      blockquotes.forEach((bq) => {
+        const firstP = bq.firstElementChild;
+        if (!firstP || firstP.tagName !== 'P') return;
+
+        const html = firstP.innerHTML;
+        const splitMatch = html.match(/<br\s*\/?>|\r?\n/);
+        const firstLine = splitMatch ? html.slice(0, splitMatch.index) : html;
+        const restHtml = splitMatch ? html.slice(splitMatch.index + splitMatch[0].length) : '';
+
+        const headerMatch = firstLine.trim().match(/^\[!([a-zA-Z0-9_-]+)\]([+-])?(?:\s+(.*))?$/);
+        if (!headerMatch) return;
+
+        const rawType = headerMatch[1].toLowerCase();
+        const fold = headerMatch[2] || '';
+        const customTitle = (headerMatch[3] || '').trim();
+        const cfg = CALLOUT_STYLES[rawType] || {
+          title: rawType.charAt(0).toUpperCase() + rawType.slice(1),
+          icon: '📌',
+          accent: '#2563eb',
+          bg: 'rgba(37, 99, 235, 0.07)',
+          border: 'rgba(37, 99, 235, 0.28)',
+          titleBg: 'rgba(37, 99, 235, 0.08)'
+        };
+
+        if (restHtml.trim()) {
+          firstP.innerHTML = restHtml.trim();
+        } else {
+          firstP.remove();
+        }
+
+        const isFoldable = fold === '+' || fold === '-';
+        const wrapper = document.createElement(isFoldable ? 'details' : 'div');
+        wrapper.className = 'md-callout';
+        if (isFoldable && fold === '+') wrapper.open = true;
+        wrapper.style.setProperty('--callout-accent', cfg.accent);
+        wrapper.style.setProperty('--callout-bg', cfg.bg);
+        wrapper.style.setProperty('--callout-border', cfg.border);
+        wrapper.style.setProperty('--callout-title-bg', cfg.titleBg);
+
+        const titleEl = document.createElement(isFoldable ? 'summary' : 'div');
+        titleEl.className = 'md-callout-title';
+        titleEl.innerHTML = `<span>${cfg.icon}</span><span>${customTitle || escapeHtml(cfg.title)}</span>`;
+        wrapper.appendChild(titleEl);
+
+        if (bq.childNodes.length > 0) {
+          const bodyEl = document.createElement('div');
+          bodyEl.className = 'md-callout-body';
+          while (bq.firstChild) {
+            bodyEl.appendChild(bq.firstChild);
+          }
+          wrapper.appendChild(bodyEl);
+        }
+
+        bq.replaceWith(wrapper);
+      });
+    }
+
+    function renderMarkdownNotes() {
+      const nameEl = document.getElementById('notes-filename');
+      const emptyEl = document.getElementById('notes-empty');
+      const contentEl = document.getElementById('notes-content');
+      const pdfWrap = document.getElementById('notes-pdf-wrap');
+      const pdfFrame = document.getElementById('notes-pdf-frame');
+      if (!contentEl || !pdfWrap) return;
+
+      renderNotesSelector();
+
+      const visible = getFilteredNotes();
+      const activeNote = visible.find(n => n.id === activeNoteId) || visible[0] || null;
+      if (!activeNote) {
+        nameEl.textContent = activeFolderFilter === '__all__' ? 'Poznámky' : `Složka: ${activeFolderFilter}`;
+        emptyEl.classList.remove('hidden');
+        contentEl.classList.add('hidden');
+        pdfWrap.classList.add('hidden');
+        return;
+      }
+
+      activeNoteId = activeNote.id;
+      nameEl.textContent = activeNote.name || 'Poznámky';
+      emptyEl.classList.add('hidden');
+
+      if (activeNote.type === 'pdf') {
+        contentEl.classList.add('hidden');
+        const src = activeNote.objectUrl || activeNote.dataUrl;
+        if (src) {
+          pdfWrap.classList.remove('hidden');
+          if (pdfFrame.src !== src) pdfFrame.src = src;
+        } else {
+          pdfWrap.classList.add('hidden');
+          contentEl.classList.remove('hidden');
+          contentEl.innerHTML = `<p class="text-xs text-[var(--muted-foreground)]">Tento PDF soubor byl příliš velký pro trvalé uložení v prohlížeči. Nahrajte jej prosím znovu přes <strong>+ Soubory</strong>.</p>`;
+        }
+      } else if (activeNote.type === 'docx') {
+        pdfWrap.classList.add('hidden');
+        contentEl.classList.remove('hidden');
+        contentEl.innerHTML = activeNote.html || '';
+        renderMath(contentEl);
+      } else {
+        pdfWrap.classList.add('hidden');
+        contentEl.classList.remove('hidden');
+        if (typeof marked !== 'undefined' && typeof marked.parse === 'function') {
+          contentEl.innerHTML = marked.parse(activeNote.content || '');
+          transformCallouts(contentEl);
+        } else {
+          contentEl.innerHTML = `<pre class="whitespace-pre-wrap text-xs">${escapeHtml(activeNote.content || '')}</pre>`;
+        }
+        renderMath(contentEl);
+      }
+    }
+
+    function loadSavedNotes() {
+      try {
+        const savedWidth = parseFloat(localStorage.getItem(NOTES_WIDTH_KEY));
+        if (!isNaN(savedWidth) && savedWidth >= 25 && savedWidth <= 75) {
+          notesWidthPct = savedWidth;
+        }
+        const rawLib = localStorage.getItem(NOTES_LIBRARY_KEY);
+        if (rawLib) {
+          const parsed = JSON.parse(rawLib);
+          if (parsed && Array.isArray(parsed.notes)) {
+            notesFolders = Array.isArray(parsed.folders) && parsed.folders.length > 0
+              ? parsed.folders
+              : [DEFAULT_NOTES_FOLDER];
+            if (!notesFolders.includes(DEFAULT_NOTES_FOLDER)) {
+              notesFolders.unshift(DEFAULT_NOTES_FOLDER);
+            }
+            activeFolderFilter = parsed.activeFolderFilter || '__all__';
+            notesLibrary = parsed.notes.map(n => ({
+              ...n,
+              type: n.type || 'md',
+              folder: n.folder || DEFAULT_NOTES_FOLDER
+            }));
+            activeNoteId = parsed.activeNoteId || (notesLibrary[0]?.id || null);
+          }
+        } else {
+          // Migrace z jednoho souboru
+          const rawLegacy = localStorage.getItem(NOTES_STORAGE_KEY);
+          if (rawLegacy) {
+            const parsedLegacy = JSON.parse(rawLegacy);
+            if (parsedLegacy && typeof parsedLegacy.content === 'string' && parsedLegacy.content.length > 0) {
+              const migrated = {
+                id: 'note-legacy',
+                name: parsedLegacy.name || 'Poznámky.md',
+                type: 'md',
+                folder: DEFAULT_NOTES_FOLDER,
+                content: parsedLegacy.content
+              };
+              notesLibrary = [migrated];
+              activeNoteId = migrated.id;
+              saveNotesLibrary();
+            }
+          }
+        }
+      } catch (e) {}
+      renderMarkdownNotes();
+    }
+
+    // Inicializace
+    loadQuestions();
+    loadAiConfig();
+    loadSavedNotes();
+    updateCorrectUI();
+    switchView('editor');
+  </script>
+</body>
+</html>
